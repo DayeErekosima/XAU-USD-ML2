@@ -97,6 +97,7 @@ def _infer_single_horizon(
             event_risk_state=event_risk,
             min_hourly_directional_prob=settings.MIN_HOURLY_DIRECTIONAL_PROB,
             min_expected_move_usd=settings.MIN_EXPECTED_MOVE_USD,
+            max_target_distance_usd=settings.MAX_TARGET_DISTANCE_USD,
             h1_reference_price=float(hourly_forecast.get("reference_price") or ref_price),
             m15_bar_minute=int(df.index[-1].minute),
             live_spread_usd=live_spread,
@@ -132,10 +133,13 @@ def _infer_single_horizon(
                 if tc.get("triggered"):
                     atr_15_safe = max(atr_14, 1.5)
                     sl_anc = float(tc["sl_anchor_price"])
-                    sl_dist = max(min(abs(ref_price - sl_anc) + 0.15 * atr_15_safe, 1.5 * atr_15_safe), 0.7 * atr_15_safe)
+                    max_tp_usd = float(settings.MAX_TARGET_DISTANCE_USD)
+                    max_sl_usd = min(1.5 * atr_15_safe, round(max_tp_usd / 1.5, 2))
+                    sl_dist = max(min(abs(ref_price - sl_anc) + 0.15 * atr_15_safe, max_sl_usd), min(0.7 * atr_15_safe, max_sl_usd))
+                    tp1_dist = min(1.8 * sl_dist, max_tp_usd)
                     tc_side = "BUY" if trend_dir == "BULLISH" else "SELL"
                     tc_sl = round(ref_price - sl_dist if tc_side == "BUY" else ref_price + sl_dist, 2)
-                    tc_tp1 = round(ref_price + 1.8 * sl_dist if tc_side == "BUY" else ref_price - 1.8 * sl_dist, 2)
+                    tc_tp1 = round(ref_price + tp1_dist if tc_side == "BUY" else ref_price - tp1_dist, 2)
                     if abs(tc_tp1 - ref_price) >= settings.MIN_EXPECTED_MOVE_USD:
                         tc_tp2 = round(ref_price + 2.5 * sl_dist if tc_side == "BUY" else ref_price - 2.5 * sl_dist, 2)
                         tc_tp3 = round(ref_price + 3.2 * sl_dist if tc_side == "BUY" else ref_price - 3.2 * sl_dist, 2)

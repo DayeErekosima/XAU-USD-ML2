@@ -321,6 +321,7 @@ def build_two_stage_decision(
     entry_expiry_max_minute: int | None = None,
     min_remaining_move_atr_1h: float | None = None,
     min_expected_move_usd: float | None = None,
+    max_target_distance_usd: float | None = None,
     live_spread_usd: float | None = None,
     slippage_usd: float = 0.10,
     max_spread_to_sl_ratio: float | None = None,
@@ -427,7 +428,12 @@ def build_two_stage_decision(
     atr_1h_safe = max(atr_1h, atr_15_safe * 1.8, 4.0)
     h1_ref = float(h1_reference_price) if h1_reference_price is not None else float(reference_price)
     sgn = 1.0 if raw_bias == "BULLISH" else -1.0
-    original_target = round(h1_ref + sgn * max(abs(hourly_expected_move_usd), 1.2 * atr_1h_safe), 2)
+    raw_target = h1_ref + sgn * max(abs(hourly_expected_move_usd), 1.2 * atr_1h_safe)
+    if max_target_distance_usd is not None:
+        raw_delta = raw_target - reference_price
+        if abs(raw_delta) > max_target_distance_usd:
+            raw_target = reference_price + (1.0 if raw_delta >= 0 else -1.0) * max_target_distance_usd
+    original_target = round(raw_target, 2)
     distance_travelled_usd = round(sgn * (reference_price - h1_ref), 2)
     remaining_move_usd = round(sgn * (original_target - reference_price), 2)
     elapsed_bars = (m15_bar_minute // 15) if m15_bar_minute is not None else 0
@@ -438,13 +444,18 @@ def build_two_stage_decision(
     sl_label = sniper_15m.get("sl_anchor_label") or f"1.0×15m ATR (${atr_15_safe:.2f})"
     min_sl = 0.6 * atr_15_safe
     max_sl = 1.5 * atr_15_safe
+    if max_target_distance_usd is not None:
+        max_sl = min(max_sl, round(max_target_distance_usd / 1.5, 2))
     if raw_bias == "BULLISH":
         if anchor is not None and min_sl <= (reference_price - float(anchor)) <= max_sl:
             cand_sl = round(float(anchor) - 0.15 * atr_15_safe, 2)
         else:
-            cand_sl = round(reference_price - 1.0 * atr_15_safe, 2)
-        cand_sl_dist = max(reference_price - cand_sl, 1.0)
+            cand_sl = round(reference_price - min(1.0 * atr_15_safe, max_sl), 2)
+        cand_sl_dist = max(min(reference_price - cand_sl, max_sl), 1.0)
+        cand_sl = round(reference_price - cand_sl_dist, 2)
         cand_tp1_dist = max(1.2 * atr_1h_safe, effective_min_rr * cand_sl_dist)
+        if max_target_distance_usd is not None:
+            cand_tp1_dist = min(cand_tp1_dist, max_target_distance_usd)
         cand_tp1 = round(reference_price + cand_tp1_dist, 2)
         cand_tp2 = round(reference_price + max(1.8 * atr_1h_safe, 2.8 * cand_sl_dist), 2)
         cand_tp3 = round(reference_price + max(2.4 * atr_1h_safe, 3.6 * cand_sl_dist), 2)
@@ -452,9 +463,12 @@ def build_two_stage_decision(
         if anchor is not None and min_sl <= (float(anchor) - reference_price) <= max_sl:
             cand_sl = round(float(anchor) + 0.15 * atr_15_safe, 2)
         else:
-            cand_sl = round(reference_price + 1.0 * atr_15_safe, 2)
-        cand_sl_dist = max(cand_sl - reference_price, 1.0)
+            cand_sl = round(reference_price + min(1.0 * atr_15_safe, max_sl), 2)
+        cand_sl_dist = max(min(cand_sl - reference_price, max_sl), 1.0)
+        cand_sl = round(reference_price + cand_sl_dist, 2)
         cand_tp1_dist = max(1.2 * atr_1h_safe, effective_min_rr * cand_sl_dist)
+        if max_target_distance_usd is not None:
+            cand_tp1_dist = min(cand_tp1_dist, max_target_distance_usd)
         cand_tp1 = round(reference_price - cand_tp1_dist, 2)
         cand_tp2 = round(reference_price - max(1.8 * atr_1h_safe, 2.8 * cand_sl_dist), 2)
         cand_tp3 = round(reference_price - max(2.4 * atr_1h_safe, 3.6 * cand_sl_dist), 2)
