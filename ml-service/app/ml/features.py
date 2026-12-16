@@ -22,6 +22,8 @@ def build_feature_matrix(
     horizon: Horizon,
     assumed_spread_usd: float = 0.30,
     df_1d_context: pd.DataFrame | None = None,
+    df_4h_context: pd.DataFrame | None = None,
+    include_h4: bool = False,
 ) -> tuple[pd.DataFrame, str]:
     """
     Strictly causal feature matrix indexed by completed candle OPEN time `t`.
@@ -150,8 +152,53 @@ def build_feature_matrix(
         for col in ("d1_dist_pdh_atr", "d1_dist_pdl_atr", "d1_rsi_14", "d1_adx_14", "d1_ema_stack"):
             X[col] = np.nan
 
+    # 10. Phase 3: Strictly causal as-of H4 context for 1H/15m (only completed H4 bars with available_at <= bar_close)
+    if include_h4 and horizon in ("15min", "1h"):
+        h4_cols = (
+            "h4_ema_20_50_diff_atr",
+            "h4_dist_ema_20_atr",
+            "h4_rsi_14",
+            "h4_adx_14",
+            "h4_pos_range_24",
+            "h4_regime_sideways",
+        )
+        if df_4h_context is not None and not df_4h_context.empty:
+            h4_ind, _ = compute_indicators(df_4h_context, timeframe="4h", assumed_spread_usd=assumed_spread_usd)
+            h4_reg = classify_market_regime(df_4h_context, h4_ind)
+            h4_c = df_4h_context["close"].astype(float)
+            h4_h = df_4h_context["high"].astype(float)
+            h4_l = df_4h_context["low"].astype(float)
+            h4_atr = h4_ind["atr_14"].replace(0, np.nan)
+            h4_hh24 = h4_h.rolling(24, min_periods=24).max()
+            h4_ll24 = h4_l.rolling(24, min_periods=24).min()
+            h4_feat = pd.DataFrame(
+                {
+                    "available_at": df_4h_context["available_at"],
+                    "h4_ema_20_50_diff_atr": (h4_ind["ema_20"] - h4_ind["ema_50"]) / h4_atr,
+                    "h4_dist_ema_20_atr": (h4_c - h4_ind["ema_20"]) / h4_atr,
+                    "h4_rsi_14": h4_ind["rsi_14"],
+                    "h4_adx_14": h4_ind["adx_14"],
+                    "h4_pos_range_24": (h4_c - h4_ll24) / (h4_hh24 - h4_ll24).replace(0, np.nan),
+                    "h4_regime_sideways": (h4_reg["primary_regime"] == "SIDEWAYS").astype(float),
+                }
+            ).sort_values("available_at")
+            bar_close = pd.DataFrame({"bar_close": df["available_at"]}, index=df.index).reset_index()
+            merged_h4 = pd.merge_asof(
+                bar_close.sort_values("bar_close"),
+                h4_feat,
+                left_on="bar_close",
+                right_on="available_at",
+                direction="backward",
+            ).set_index("timestamp").reindex(df.index)
+            for col in h4_cols:
+                X[col] = merged_h4[col]
+        else:
+            for col in h4_cols:
+                X[col] = np.nan
+
     X.replace([np.inf, -np.inf], np.nan, inplace=True)
-    schema_payload = json.dumps({"version": FEATURE_VERSION, "horizon": horizon, "cols": list(X.columns)})
+    feat_ver = "v2.1-h4-context" if include_h4 else FEATURE_VERSION
+    schema_payload = json.dumps({"version": feat_ver, "horizon": horizon, "cols": list(X.columns)})
     schema_hash = hashlib.sha256(schema_payload.encode("utf-8")).hexdigest()[:16]
     return X, schema_hash
 

@@ -1,7 +1,101 @@
 import type { Pool } from "pg";
 import type { AppConfig, Logger } from "../config/index.ts";
+import type { ContextService } from "../context/index.ts";
 
 const OANDA_PRACTICE_BASE = "https://api-fxpractice.oanda.com/v3";
+export const MAX_HOLD_MINUTES_PARITY = 120; // Aligned with backtest.py max_hold_bars_15m = 8 (2 hours)
+
+export interface PositionSizingInput {
+  accountNav: number;
+  accountCurrency: string;
+  usdPerAccountCurrency: number | null;
+  riskPct: number;
+  slDistanceUsd: number;
+  estimatedCostUsdPerOz: number;
+}
+
+export interface PositionSizingResult {
+  ok: boolean;
+  units: number;
+  riskBudgetAccountCcy: number;
+  riskBudgetUsd: number;
+  estimatedLossAccountCcy: number;
+  usdPerAccountCurrency: number;
+  reason: string;
+}
+
+/**
+ * Pure, deterministic, currency-aware position sizer for XAU_USD (1 OANDA unit = 1 troy oz).
+ * Guarantees: estimatedLossAccountCcy <= accountNav * (riskPct / 100).
+ */
+export function calculatePracticePositionUnits(input: PositionSizingInput): PositionSizingResult {
+  const ccy = (input.accountCurrency || "USD").toUpperCase().trim();
+  const fx = ccy === "USD" ? 1.0 : input.usdPerAccountCurrency;
+  const riskBudgetAccountCcy = input.accountNav * (input.riskPct / 100);
+
+  if (!Number.isFinite(input.accountNav) || input.accountNav <= 0) {
+    return {
+      ok: false,
+      units: 0,
+      riskBudgetAccountCcy: 0,
+      riskBudgetUsd: 0,
+      estimatedLossAccountCcy: 0,
+      usdPerAccountCurrency: fx ?? 0,
+      reason: "Invalid account NAV.",
+    };
+  }
+  if (fx === null || !Number.isFinite(fx) || fx <= 0) {
+    return {
+      ok: false,
+      units: 0,
+      riskBudgetAccountCcy: Math.round(riskBudgetAccountCcy * 100) / 100,
+      riskBudgetUsd: 0,
+      estimatedLossAccountCcy: 0,
+      usdPerAccountCurrency: 0,
+      reason: `Missing or invalid ${ccy}/USD FX conversion rate — refusing to oversize order.`,
+    };
+  }
+  if (!Number.isFinite(input.slDistanceUsd) || input.slDistanceUsd <= 0) {
+    return {
+      ok: false,
+      units: 0,
+      riskBudgetAccountCcy: Math.round(riskBudgetAccountCcy * 100) / 100,
+      riskBudgetUsd: 0,
+      estimatedLossAccountCcy: 0,
+      usdPerAccountCurrency: fx,
+      reason: "Invalid stop-loss distance.",
+    };
+  }
+
+  const costUsd = Math.max(0, Number.isFinite(input.estimatedCostUsdPerOz) ? input.estimatedCostUsdPerOz : 0);
+  const riskPerOzUsd = input.slDistanceUsd + costUsd;
+  const riskBudgetUsd = riskBudgetAccountCcy * fx;
+  const units = Math.floor(riskBudgetUsd / riskPerOzUsd);
+
+  if (units < 1) {
+    return {
+      ok: false,
+      units: 0,
+      riskBudgetAccountCcy: Math.round(riskBudgetAccountCcy * 100) / 100,
+      riskBudgetUsd: Math.round(riskBudgetUsd * 100) / 100,
+      estimatedLossAccountCcy: Math.round((riskPerOzUsd / fx) * 100) / 100,
+      usdPerAccountCurrency: fx,
+      reason: `Minimum 1 oz risk ($${riskPerOzUsd.toFixed(2)} = ${(riskPerOzUsd / fx).toFixed(2)} ${ccy}) exceeds ${input.riskPct}% budget (${riskBudgetAccountCcy.toFixed(2)} ${ccy}).`,
+    };
+  }
+
+  const estLossUsd = units * riskPerOzUsd;
+  const estLossAccountCcy = estLossUsd / fx;
+  return {
+    ok: true,
+    units,
+    riskBudgetAccountCcy: Math.round(riskBudgetAccountCcy * 100) / 100,
+    riskBudgetUsd: Math.round(riskBudgetUsd * 100) / 100,
+    estimatedLossAccountCcy: Math.round(estLossAccountCcy * 100) / 100,
+    usdPerAccountCurrency: fx,
+    reason: `Sized ${units} oz (${ccy}/USD=${fx.toFixed(4)}, est max loss ${estLossAccountCcy.toFixed(2)} ${ccy} <= ${riskBudgetAccountCcy.toFixed(2)} ${ccy}).`,
+  };
+}
 
 export interface OandaAccountSummary {
   accountId: string;
@@ -52,19 +146,22 @@ export class OandaDemoTrader {
   private readonly cfg: AppConfig;
   private readonly pool: Pool | null;
   private readonly logger: Logger;
+  private readonly contextService?: ContextService;
 
   private enabled = false;
   private riskPct = 3.0;
   private readonly maxDailyLossPct = 6.0;
+  private readonly maxHoldMinutes = MAX_HOLD_MINUTES_PARITY;
   private dayKey: string | null = null;
   private dayStartNav: number | null = null;
   private dailyLossTriggered = false;
   private inFlight = false;
 
-  constructor(cfg: AppConfig, pool: Pool | null, logger: Logger) {
+  constructor(cfg: AppConfig, pool: Pool | null, logger: Logger, contextService?: ContextService) {
     this.cfg = cfg;
     this.pool = pool;
     this.logger = logger;
+    this.contextService = contextService;
     if (cfg.AUTO_TRADE_ON_BOOT && this.isPracticeConfigured()) {
       this.enabled = true;
       this.logger.info("OANDA Practice Auto-Trade ARMED automatically on boot (AUTO_TRADE_ON_BOOT=true)");
@@ -242,6 +339,69 @@ export class OandaDemoTrader {
     };
   }
 
+  /**
+   * Step 1.2: Fetch live USD per 1 unit of account home currency from OANDA Practice pricing.
+   * Example: GBP -> fetches GBP_USD (~1.27); CAD -> fetches USD_CAD (~1.40) and inverts (1/1.40).
+   */
+  public async getUsdPerAccountCurrency(currency: string): Promise<number | null> {
+    const ccy = (currency || "USD").toUpperCase().trim();
+    if (ccy === "USD") return 1.0;
+
+    const directPairs = new Set(["GBP", "EUR", "AUD", "NZD"]);
+    const instrument = directPairs.has(ccy) ? `${ccy}_USD` : `USD_${ccy}`;
+    try {
+      const data = await this.oandaFetch(`/pricing?instruments=${encodeURIComponent(instrument)}`);
+      const price = Array.isArray(data?.prices) ? data.prices[0] : null;
+      const bid = Number(price?.bids?.[0]?.price ?? 0);
+      const ask = Number(price?.asks?.[0]?.price ?? 0);
+      if (!(bid > 0 && ask > 0)) return null;
+      const mid = (bid + ask) / 2;
+      return directPairs.has(ccy) ? mid : 1.0 / mid;
+    } catch (err) {
+      this.logger.warn("Failed to fetch FX conversion rate from OANDA", {
+        instrument,
+        error: err instanceof Error ? this.logger.redact(err.message) : "unknown",
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Step 1.5: Restart-safe 2-hour time-stop parity with backtest.py (max_hold_bars_15m = 8).
+   * Uses OANDA's broker-persisted `trade.openTime`, so service restarts never lose exit state.
+   */
+  public async enforceTimeStopIfExpired(now: Date = new Date()): Promise<{ closedCount: number; closedIds: string[] }> {
+    if (!this.isPracticeConfigured()) return { closedCount: 0, closedIds: [] };
+    try {
+      const data = await this.oandaFetch("/openTrades");
+      const trades: any[] = Array.isArray(data?.trades) ? data.trades : [];
+      const closedIds: string[] = [];
+      for (const tr of trades) {
+        if (tr?.instrument !== "XAU_USD" || !tr?.id || !tr?.openTime) continue;
+        const openedMs = Date.parse(String(tr.openTime));
+        if (Number.isNaN(openedMs)) continue;
+        const ageMin = (now.getTime() - openedMs) / 60_000;
+        if (ageMin >= this.maxHoldMinutes) {
+          await this.oandaFetch(`/trades/${encodeURIComponent(String(tr.id))}/close`, {
+            method: "PUT",
+            body: JSON.stringify({ units: "ALL" }),
+          });
+          closedIds.push(String(tr.id));
+          this.logger.info("Closed expired XAU_USD practice trade (2h time-stop parity)", {
+            tradeId: String(tr.id),
+            ageMinutes: Math.round(ageMin),
+          });
+        }
+      }
+      return { closedCount: closedIds.length, closedIds };
+    } catch (err) {
+      this.logger.warn("Time-stop check failed", {
+        error: err instanceof Error ? this.logger.redact(err.message) : "unknown",
+      });
+      return { closedCount: 0, closedIds: [] };
+    }
+  }
+
   public async closeOpenGoldPosition(): Promise<{ closed: boolean; message: string }> {
     const snap = await this.getAccountSnapshot();
     if (!snap || !snap.openPosition) {
@@ -374,6 +534,33 @@ export class OandaDemoTrader {
       }
     }
 
+    // Step 1.3: Immediate pre-order high-impact economic event lockout check
+    if (this.contextService) {
+      try {
+        const evRisk = await this.contextService.getEventRisk(new Date());
+        if (evRisk.in_risk_window) {
+          const evTitle = evRisk.active_events?.[0]?.event ?? "High-impact USD release";
+          const reason = `REJECTED_ECONOMIC_EVENT: High-impact event window active (${evTitle}).`;
+          await this.recordExecution({
+            prediction_id: predId,
+            direction: pred.decision,
+            units: 0,
+            entry_price: setup.entry_price,
+            stop_loss: setup.stop_loss,
+            take_profit: setup.take_profit_1,
+            account_nav_before: snap.nav,
+            status: "SKIPPED",
+            reason,
+          });
+          return { executed: false, status: "SKIPPED", reason };
+        }
+      } catch (err) {
+        this.logger.warn("Pre-order event risk check error", {
+          error: err instanceof Error ? this.logger.redact(err.message) : "unknown",
+        });
+      }
+    }
+
     // Max 1 open XAU_USD position at a time
     if (snap.openPosition) {
       const reason = `Skipped: existing ${snap.openPosition.side} ${snap.openPosition.units} oz XAU_USD position is already open.`;
@@ -391,10 +578,33 @@ export class OandaDemoTrader {
       return { executed: false, status: "SKIPPED", reason };
     }
 
-    // Size units (1 OANDA XAU_USD unit = 1 troy ounce) so SL risk <= riskPct% of live NAV
-    const slDist = Math.max(Math.abs(setup.entry_price - setup.stop_loss), 1.0);
-    const riskBudgetUsd = snap.nav * (this.riskPct / 100);
-    const absUnits = Math.max(1, Math.floor(riskBudgetUsd / slDist));
+    // Step 1.2: Dynamic account-currency -> USD conversion + spread/slippage-aware sizing
+    const slDist = Math.abs(setup.entry_price - setup.stop_loss);
+    const usdPerAccountCcy = await this.getUsdPerAccountCurrency(snap.currency);
+    const estCostPerOzUsd = (this.cfg.ASSUMED_SPREAD_USD || 0.3) + 0.2;
+    const sizing = calculatePracticePositionUnits({
+      accountNav: snap.nav,
+      accountCurrency: snap.currency,
+      usdPerAccountCurrency: usdPerAccountCcy,
+      riskPct: this.riskPct,
+      slDistanceUsd: slDist,
+      estimatedCostUsdPerOz: estCostPerOzUsd,
+    });
+    if (!sizing.ok || sizing.units < 1) {
+      await this.recordExecution({
+        prediction_id: predId,
+        direction: pred.decision,
+        units: 0,
+        entry_price: setup.entry_price,
+        stop_loss: setup.stop_loss,
+        take_profit: setup.take_profit_1,
+        account_nav_before: snap.nav,
+        status: "SKIPPED",
+        reason: sizing.reason,
+      });
+      return { executed: false, status: "SKIPPED", reason: sizing.reason };
+    }
+    const absUnits = sizing.units;
     const signedUnits = pred.decision === "BUY" ? absUnits : -absUnits;
 
     const orderBody = {
@@ -498,6 +708,9 @@ export class OandaDemoTrader {
     }
     this.inFlight = true;
     try {
+      // Step 1.5: Always enforce 2-hour time-stop parity before evaluating a new entry
+      await this.enforceTimeStopIfExpired();
+
       const res = await fetch(`${baseUrl}/v1/predictions/run?horizon=both`, {
         method: "POST",
         headers: { "X-Service-Token": token, Accept: "application/json" },

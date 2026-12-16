@@ -77,7 +77,7 @@ interface BacktestRun {
 export function BacktestingPage() {
   const [horizon, setHorizon] = useState<"15min" | "1h">("15min");
   const [days, setDays] = useState(30);
-  const [minOddsPct, setMinOddsPct] = useState(54);
+  const [minOddsPct, setMinOddsPct] = useState(56);
   const [minMoveUsd, setMinMoveUsd] = useState(0);
   const [balanceUsd, setBalanceUsd] = useState(10000);
   const [riskPct, setRiskPct] = useState(3);

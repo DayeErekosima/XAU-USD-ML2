@@ -106,7 +106,7 @@ def _walk_forward_1h_predict(
 def run_two_stage_backtest(
     *,
     days: int = 30,
-    min_hourly_directional_prob: float = 0.54,
+    min_hourly_directional_prob: float = 0.56,
     initial_balance_usd: float = 10_000.0,
     risk_per_trade_pct: float = 3.0,
     max_hold_bars_15m: int = 8,

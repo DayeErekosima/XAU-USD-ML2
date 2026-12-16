@@ -129,7 +129,7 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
   const mlClient = options.mlClient ?? new MlServiceClient(cfg, log);
   const contextService =
     options.contextService ?? new ContextService(cfg, pool, log);
-  const demoTrader = new OandaDemoTrader(cfg, pool, log);
+  const demoTrader = new OandaDemoTrader(cfg, pool, log, contextService);
   ingestionService.setContextService(contextService);
 
   const app = express();

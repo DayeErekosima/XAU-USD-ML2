@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.db import get_engine
 from app.envelope import error_response, ok_response
 from app.ml.backtest import run_historical_backtest
+from app.ml.opportunity_audit import run_ablation_and_opportunity_audit
 from app.security import require_service_token
 
 router = APIRouter(prefix="/v1/backtest", tags=["backtest"], dependencies=[Depends(require_service_token)])
@@ -69,3 +70,24 @@ def list_backtests(limit: int = Query(default=15, ge=1, le=50)):
             if isinstance(r.get(k), str):
                 r[k] = json.loads(r[k])
     return ok_response({"runs": rows})
+
+
+@router.get("/opportunity-audit")
+def opportunity_audit_endpoint(
+    days: int = Query(default=180, ge=30, le=180),
+    min_directional_prob: float = Query(default=0.56, ge=0.50, le=0.80),
+    include_h4: bool = Query(default=False),
+    skip_low_volatility: bool = Query(default=False),
+    breakeven_at_1r: bool = Query(default=False),
+):
+    """Read-only Phase 4/5 Historical Opportunity, Calibration & MAE/MFE audit."""
+    res = run_ablation_and_opportunity_audit(
+        days=days,
+        include_h4_features=include_h4,
+        decision_kwargs={
+            "min_hourly_directional_prob": min_directional_prob,
+            "skip_low_volatility": skip_low_volatility,
+        },
+        breakeven_at_1r=breakeven_at_1r,
+    )
+    return ok_response(res)

@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.data.candles import load_candles
+from app.data.events import check_event_risk_window
 from app.db import get_engine
 from app.envelope import ok_response
 from app.indicators.engine import compute_indicators
@@ -31,11 +32,77 @@ def _infer_single_horizon(
     hourly_forecast: dict[str, Any] | None = None,
     daily_forecast: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    settings = get_settings()
+
+    # Step 1.1: Two-Stage 15m Execution Pathway depends ONLY on the 1H ML Bias + 15m rule-based triggers.
+    # It NEVER requires a registered/trained 15min ML champion and NEVER runs dead 15min ML inference!
+    if horizon == "15min":
+        if not hourly_forecast or hourly_forecast.get("model_status") != "TRAINED":
+            return {"horizon": "15min", "model_status": "NOT_TRAINED", "decision": "NO_TRADE"}
+
+        df = load_candles("15min", limit=320)
+        if df.empty:
+            return {"horizon": "15min", "model_status": "UNAVAILABLE", "decision": "NO_TRADE"}
+
+        ind, _ = compute_indicators(df, timeframe="15min", assumed_spread_usd=settings.ASSUMED_SPREAD_USD)
+        reg = regime_summary_at_latest(classify_market_regime(df, ind))
+        ref_price = float(df["close"].iloc[-1])
+        atr_14 = float(ind["atr_14"].iloc[-1]) if ind["atr_14"].notna().iloc[-1] else 2.0
+
+        h_probs_dict = hourly_forecast.get("probabilities", {})
+        h_probs = np.array(
+            [
+                float(h_probs_dict.get("down", 0.33)),
+                float(h_probs_dict.get("neutral", 0.34)),
+                float(h_probs_dict.get("up", 0.33)),
+            ],
+            dtype=float,
+        )
+        p_dn, p_up = float(h_probs[0]), float(h_probs[2])
+        h_dir_prob = max(p_up, p_dn) / max(p_up + p_dn, 1e-6)
+        raw_bias: Literal["BULLISH", "BEARISH", "NEUTRAL"] = (
+            ("BULLISH" if p_up >= p_dn else "BEARISH") if h_dir_prob >= settings.MIN_HOURLY_DIRECTIONAL_PROB else "NEUTRAL"
+        )
+        sniper = evaluate_15m_sniper_triggers(df, ind, bias_direction=raw_bias, bar_idx=-1)
+        event_risk = check_event_risk_window()
+        raw_spread = df["spread_close"].iloc[-1] if "spread_close" in df.columns else None
+        live_spread = settings.ASSUMED_SPREAD_USD if (raw_spread is None or raw_spread != raw_spread) else float(raw_spread)
+
+        out = build_two_stage_decision(
+            reference_price=ref_price,
+            atr_15m=atr_14,
+            atr_1h=float(hourly_forecast.get("atr_14") or atr_14 * 2.0),
+            hourly_probs=h_probs,
+            hourly_expected_move_usd=float(hourly_forecast.get("expected_move_usd") or 0.0),
+            hourly_conformal_q80_usd=float(hourly_forecast.get("conformal_q80_usd") or 13.0),
+            hourly_disagreement=float(hourly_forecast.get("disagreement") or 0.0),
+            sniper_15m=sniper,
+            regime=reg["primary"],
+            daily_forecast=daily_forecast,
+            in_event_risk_window=bool(event_risk["in_risk_window"]),
+            event_risk_state=event_risk,
+            min_hourly_directional_prob=settings.MIN_HOURLY_DIRECTIONAL_PROB,
+            h1_reference_price=float(hourly_forecast.get("reference_price") or ref_price),
+            m15_bar_minute=int(df.index[-1].minute),
+            live_spread_usd=live_spread,
+            slippage_usd=settings.ASSUMED_SLIPPAGE_USD,
+            skip_low_volatility=settings.SKIP_LOW_VOLATILITY,
+        )
+        out["per_model"] = hourly_forecast.get("per_model", {})
+        out["ensemble_version"] = str(hourly_forecast.get("ensemble_version") or "unknown")
+        out["feature_schema_hash"] = str(hourly_forecast.get("feature_schema_hash") or "unknown")
+        out["model_status"] = "TRAINED"
+        out["as_of_candle"] = df.index[-1].isoformat().replace("+00:00", "Z")
+        out["regime"] = reg
+        out["atr_14"] = round(atr_14, 4)
+        out["conformal_q80_usd"] = round(float(hourly_forecast.get("conformal_q80_usd") or 13.0), 4)
+        out["event_risk"] = event_risk
+        return out
+
     ens = registry_cache.get(horizon)
     if ens is None:
         return {"horizon": horizon, "model_status": "NOT_TRAINED", "decision": "NO_TRADE"}
 
-    settings = get_settings()
     df = df_1d if horizon == "1d" else load_candles(horizon, limit=320)
     if df.empty:
         return {"horizon": horizon, "model_status": "UNAVAILABLE", "decision": "NO_TRADE"}
@@ -88,66 +155,35 @@ def _infer_single_horizon(
     raw_spread = df["spread_close"].iloc[-1] if "spread_close" in df.columns else None
     spread_is_assumed = raw_spread is None or raw_spread != raw_spread
     live_spread = settings.ASSUMED_SPREAD_USD if spread_is_assumed else float(raw_spread)
+    event_risk = check_event_risk_window()
 
-    if horizon == "15min" and hourly_forecast and hourly_forecast.get("model_status") == "TRAINED":
-        h_probs_dict = hourly_forecast.get("probabilities", {})
-        h_probs = np.array(
-            [
-                float(h_probs_dict.get("down", 0.33)),
-                float(h_probs_dict.get("neutral", 0.34)),
-                float(h_probs_dict.get("up", 0.33)),
-            ],
-            dtype=float,
-        )
-        p_dn, p_up = float(h_probs[0]), float(h_probs[2])
-        h_dir_prob = max(p_up, p_dn) / max(p_up + p_dn, 1e-6)
-        raw_bias: Literal["BULLISH", "BEARISH", "NEUTRAL"] = (
-            ("BULLISH" if p_up >= p_dn else "BEARISH") if h_dir_prob >= 0.54 else "NEUTRAL"
-        )
-        sniper = evaluate_15m_sniper_triggers(df, ind, bias_direction=raw_bias, bar_idx=-1)
-        out = build_two_stage_decision(
-            reference_price=ref_price,
-            atr_15m=atr_14,
-            atr_1h=float(hourly_forecast.get("atr_14") or atr_14 * 2.0),
-            hourly_probs=h_probs,
-            hourly_expected_move_usd=float(hourly_forecast.get("expected_move_usd") or 0.0),
-            hourly_conformal_q80_usd=float(hourly_forecast.get("conformal_q80_usd") or ens.conformal_q80_usd),
-            hourly_disagreement=float(hourly_forecast.get("disagreement") or 0.0),
-            sniper_15m=sniper,
-            regime=reg["primary"],
-            daily_forecast=daily_forecast,
-            in_event_risk_window=False,
-        )
-        out["per_model"] = hourly_forecast.get("per_model", per_model)
-        out["ensemble_version"] = str(hourly_forecast.get("ensemble_version") or ens.version)
-    else:
-        out = build_decision_and_setup(
-            horizon=horizon,
-            reference_price=ref_price,
-            atr_14=atr_14,
-            probs=weighted_probs,
-            expected_move_usd=weighted_move,
-            conformal_q80_usd=ens.conformal_q80_usd,
-            disagreement=disagreement,
-            live_spread_usd=live_spread,
-            spread_is_assumed=spread_is_assumed,
-            slippage_usd=settings.ASSUMED_SLIPPAGE_USD,
-            regime=reg["primary"],
-            nearest_support=struct["nearest_support"]["level"] if struct["nearest_support"] else None,
-            nearest_resistance=struct["nearest_resistance"]["level"] if struct["nearest_resistance"] else None,
-            hourly_forecast=hourly_forecast,
-            daily_forecast=daily_forecast,
-            in_event_risk_window=False,
-        )
-        out["per_model"] = per_model
-        out["ensemble_version"] = ens.version
-
+    out = build_decision_and_setup(
+        horizon=horizon,
+        reference_price=ref_price,
+        atr_14=atr_14,
+        probs=weighted_probs,
+        expected_move_usd=weighted_move,
+        conformal_q80_usd=ens.conformal_q80_usd,
+        disagreement=disagreement,
+        live_spread_usd=live_spread,
+        spread_is_assumed=spread_is_assumed,
+        slippage_usd=settings.ASSUMED_SLIPPAGE_USD,
+        regime=reg["primary"],
+        nearest_support=struct["nearest_support"]["level"] if struct["nearest_support"] else None,
+        nearest_resistance=struct["nearest_resistance"]["level"] if struct["nearest_resistance"] else None,
+        hourly_forecast=hourly_forecast,
+        daily_forecast=daily_forecast,
+        in_event_risk_window=bool(event_risk["in_risk_window"]),
+    )
+    out["per_model"] = per_model
+    out["ensemble_version"] = ens.version
     out["model_status"] = "TRAINED"
     out["as_of_candle"] = df.index[-1].isoformat().replace("+00:00", "Z")
     out["feature_schema_hash"] = ens.feature_schema_hash
     out["regime"] = reg
     out["atr_14"] = round(atr_14, 4)
     out["conformal_q80_usd"] = round(float(ens.conformal_q80_usd), 4)
+    out["event_risk"] = event_risk
     return out
 
 

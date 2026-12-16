@@ -23,6 +23,22 @@ class Settings(BaseSettings):
     MODEL_ARTIFACT_URI: str = "./artifacts/models"
     ASSUMED_SPREAD_USD: float = 0.30
     ASSUMED_SLIPPAGE_USD: float = 0.10
+    EVENT_RISK_BEFORE_MIN: int = 30
+    EVENT_RISK_AFTER_MIN: int = 15
+    EVENT_RISK_STALE_HOURS: int = 24
+    EVENT_RISK_FAIL_CLOSED: bool = False
+    # Phase 2 & 3 centralized execution & timing parameters (identical across backtest & live)
+    # Promoted from 180-day 6-fold zero-lookahead ablation (A2_Baseline_56 + skip LOW_VOLATILITY)
+    MIN_HOURLY_DIRECTIONAL_PROB: float = 0.56
+    MAX_NEUTRAL_PROB: float = 0.55
+    ENTRY_EXPIRY_MAX_MINUTE: int = 30
+    MIN_REMAINING_MOVE_ATR_1H: float = 0.40
+    MAX_SPREAD_TO_SL_RATIO: float = 0.25
+    MAX_COST_TO_REWARD_RATIO: float = 0.15
+    SKIP_LOW_VOLATILITY: bool = True
+    H4_DISAGREEMENT_PROB_PENALTY: float = 0.02
+    EV_OPPORTUNITY_THRESHOLD_R: float = 0.15
+    MIN_NET_RR: float = 1.50
 
 
 @lru_cache(maxsize=1)

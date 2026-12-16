@@ -310,15 +310,33 @@ def build_two_stage_decision(
     regime: str = "TRENDING",
     daily_forecast: dict[str, Any] | None = None,
     in_event_risk_window: bool = False,
+    event_risk_state: dict[str, Any] | None = None,
     min_hourly_directional_prob: float = 0.54,
     max_disagreement: float = 0.35,
     min_rr: float = 1.8,
+    # Phase 2 & 3 optional configurable execution filters (default None = disabled for clean ablation!)
+    h1_reference_price: float | None = None,
+    m15_bar_minute: int | None = None,
+    max_neutral_prob: float | None = None,
+    entry_expiry_max_minute: int | None = None,
+    min_remaining_move_atr_1h: float | None = None,
+    live_spread_usd: float | None = None,
+    slippage_usd: float = 0.10,
+    max_spread_to_sl_ratio: float | None = None,
+    max_cost_to_reward_ratio: float | None = None,
+    skip_low_volatility: bool = False,
+    h4_direction: str | None = None,
+    h4_disagreement_prob_penalty: float = 0.0,
+    use_ev_score_gate: bool = False,
+    ev_threshold_r: float = 0.15,
+    min_net_rr: float = 1.5,
 ) -> dict[str, Any]:
     """
-    Two-Stage Hierarchical Institutional Decision Engine:
-      Stage 1: 1H ML Bias Engine (TCN-GRU + LightGBM) determines macro direction & 1H target zone.
-      Stage 2: 15m Sniper Trigger (Liquidity Sweep, FVG Retracement, Session VWAP Pullback, or 15m MSS)
-               times the entry with a tight 15m structural SL and 1H expansion TP (>= 1.8:1 R:R).
+    Two-Stage Hierarchical Institutional Decision Engine (Phases 1–5 unified & ablation-ready):
+      Stage 1: 1H ML Bias Engine (TCN-GRU + LightGBM) determines macro direction & anchored 1H target zone.
+      Stage 2: 15m Sniper Trigger (VWAP Pullback / FVG Retracement) times entry with tight 15m structural SL,
+               1H expansion TP, plus optional Phase 2/3/5 guards (neutral prob, intrahour staleness/expiry,
+               remaining move, spread-to-risk, H4 disagreement modifier, LOW_VOLATILITY, and EV_R score).
     """
     p_down, p_neutral, p_up = float(hourly_probs[0]), float(hourly_probs[1]), float(hourly_probs[2])
     dir_sum = max(p_up + p_down, 1e-6)
@@ -326,15 +344,17 @@ def build_two_stage_decision(
     p_down_cond = p_down / dir_sum
 
     if p_up >= p_down:
-        bias_dir = "BULLISH"
+        raw_bias = "BULLISH"
         dir_prob_cond = p_up_cond
     else:
-        bias_dir = "BEARISH"
+        raw_bias = "BEARISH"
         dir_prob_cond = p_down_cond
 
-    bias_passed = dir_prob_cond >= min_hourly_directional_prob
-    if not bias_passed:
-        bias_dir = "NEUTRAL"
+    # Phase 3: H4 disagreement acts as a contextual probability modifier (not a hard veto)
+    h4_disagrees = bool(h4_direction in ("BULLISH", "BEARISH") and h4_direction != raw_bias)
+    eff_min_prob = min_hourly_directional_prob + (h4_disagreement_prob_penalty if h4_disagrees else 0.0)
+    bias_passed = dir_prob_cond >= eff_min_prob
+    bias_dir = raw_bias if bias_passed else "NEUTRAL"
 
     daily_dir = daily_forecast.get("direction") if daily_forecast else None
     conf_adj = 0.0
@@ -345,6 +365,8 @@ def build_two_stage_decision(
     elif bias_dir != "NEUTRAL" and daily_dir in ("BULLISH", "BEARISH") and daily_dir != bias_dir:
         conf_adj -= 4.0
         confluence_state = "COUNTERTREND_1D"
+    if h4_disagrees:
+        conf_adj -= 4.0
 
     if sniper_15m.get("triggered"):
         conf_adj += 8.0
@@ -365,78 +387,242 @@ def build_two_stage_decision(
     else:
         tier = "VERY_STRONG"
 
-    sniper_ok = bool(sniper_15m.get("triggered")) and bias_dir != "NEUTRAL"
-    gates = [
-        {
+    # Compute anchored 1H target & intrahour staleness metrics (Phase 2.3)
+    atr_15_safe = max(atr_15m, 1.5)
+    atr_1h_safe = max(atr_1h, atr_15_safe * 1.8, 4.0)
+    h1_ref = float(h1_reference_price) if h1_reference_price is not None else float(reference_price)
+    sgn = 1.0 if raw_bias == "BULLISH" else -1.0
+    original_target = round(h1_ref + sgn * max(abs(hourly_expected_move_usd), 1.2 * atr_1h_safe), 2)
+    distance_travelled_usd = round(sgn * (reference_price - h1_ref), 2)
+    remaining_move_usd = round(sgn * (original_target - reference_price), 2)
+    elapsed_bars = (m15_bar_minute // 15) if m15_bar_minute is not None else 0
+    remaining_minutes = max(0, 60 - (elapsed_bars + 1) * 15) if m15_bar_minute is not None else 45
+
+    # Pre-compute candidate SL/TP distances so spread-to-risk and EV_R can be evaluated before authorizing
+    anchor = sniper_15m.get("sl_anchor_price")
+    sl_label = sniper_15m.get("sl_anchor_label") or f"1.0×15m ATR (${atr_15_safe:.2f})"
+    min_sl = 0.6 * atr_15_safe
+    max_sl = 1.5 * atr_15_safe
+    if raw_bias == "BULLISH":
+        if anchor is not None and min_sl <= (reference_price - float(anchor)) <= max_sl:
+            cand_sl = round(float(anchor) - 0.15 * atr_15_safe, 2)
+        else:
+            cand_sl = round(reference_price - 1.0 * atr_15_safe, 2)
+        cand_sl_dist = max(reference_price - cand_sl, 1.0)
+        cand_tp1_dist = max(1.2 * atr_1h_safe, min_rr * cand_sl_dist)
+        cand_tp1 = round(reference_price + cand_tp1_dist, 2)
+        cand_tp2 = round(reference_price + max(1.8 * atr_1h_safe, 2.8 * cand_sl_dist), 2)
+        cand_tp3 = round(reference_price + max(2.4 * atr_1h_safe, 3.6 * cand_sl_dist), 2)
+    else:
+        if anchor is not None and min_sl <= (float(anchor) - reference_price) <= max_sl:
+            cand_sl = round(float(anchor) + 0.15 * atr_15_safe, 2)
+        else:
+            cand_sl = round(reference_price + 1.0 * atr_15_safe, 2)
+        cand_sl_dist = max(cand_sl - reference_price, 1.0)
+        cand_tp1_dist = max(1.2 * atr_1h_safe, min_rr * cand_sl_dist)
+        cand_tp1 = round(reference_price - cand_tp1_dist, 2)
+        cand_tp2 = round(reference_price - max(1.8 * atr_1h_safe, 2.8 * cand_sl_dist), 2)
+        cand_tp3 = round(reference_price - max(2.4 * atr_1h_safe, 3.6 * cand_sl_dist), 2)
+
+    cost_rt = (float(live_spread_usd) + 2.0 * slippage_usd) if live_spread_usd is not None else None
+    spread_to_sl = (float(live_spread_usd) / cand_sl_dist) if live_spread_usd is not None else None
+    cost_to_reward = (cost_rt / cand_tp1_dist) if cost_rt is not None else None
+    net_rr = (
+        (max(remaining_move_usd, 0.0) - cost_rt) / (cand_sl_dist + cost_rt)
+        if cost_rt is not None
+        else (cand_tp1_dist / cand_sl_dist)
+    )
+    tau_frac = max(0.25, (60.0 - elapsed_bars * 15.0) / 60.0)
+    # Phase 5: Continuous net expected value proxy (scaled by non-neutral mass & remaining time)
+    ev_r = round(((dir_prob_cond * max(net_rr, 0.0)) - (1.0 - dir_prob_cond)) * float(np.sqrt(tau_frac)) * (1.0 - p_neutral), 4)
+
+    ev_blocked = bool(event_risk_state["in_risk_window"]) if event_risk_state else in_event_risk_window
+    ev_feed = str(event_risk_state.get("feed_status", "UNKNOWN")) if event_risk_state else ("OK" if not in_event_risk_window else "ACTIVE")
+    ev_reason = (
+        str(event_risk_state.get("reason"))
+        if event_risk_state and event_risk_state.get("reason")
+        else ("High-impact economic event window active." if ev_blocked else "No imminent high-impact news.")
+    )
+
+    sniper_ok = bool(sniper_15m.get("triggered")) and (bias_dir != "NEUTRAL" or use_ev_score_gate)
+    gates: list[dict[str, Any]] = []
+    rejection_codes: list[str] = []
+
+    if use_ev_score_gate:
+        ev_ok = (ev_r > ev_threshold_r) and (net_rr >= min_net_rr)
+        gates.append({
+            "name": "opportunity_ev_score",
+            "code": "REJECTED_LOW_EXPECTED_VALUE",
+            "passed": ev_ok,
+            "value": {"ev_r": ev_r, "net_rr": round(net_rr, 2)},
+            "threshold": {"ev_r": ev_threshold_r, "min_net_rr": min_net_rr},
+            "reason": f"Net EV_R={ev_r:.3f} (min {ev_threshold_r}), net_RR={net_rr:.2f} (min {min_net_rr}).",
+        })
+        if not ev_ok:
+            rejection_codes.append("REJECTED_LOW_EXPECTED_VALUE")
+    else:
+        gates.append({
             "name": "stage1_1h_ml_bias",
+            "code": "REJECTED_LOW_DIRECTIONAL_PROBABILITY",
             "passed": bias_passed,
             "value": round(dir_prob_cond * 100.0, 1),
-            "threshold": round(min_hourly_directional_prob * 100.0, 1),
+            "threshold": round(eff_min_prob * 100.0, 1),
             "reason": (
-                f"Stage 1 (1H ML Bias): {bias_dir} ({dir_prob_cond * 100.0:.1f}% >= {min_hourly_directional_prob * 100.0:.0f}%)."
+                f"Stage 1 (1H ML Bias): {bias_dir} ({dir_prob_cond * 100.0:.1f}% >= {eff_min_prob * 100.0:.1f}%)."
                 if bias_passed
-                else f"Stage 1 (1H ML Bias): {dir_prob_cond * 100.0:.1f}% < {min_hourly_directional_prob * 100.0:.0f}% threshold."
+                else f"Stage 1 (1H ML Bias): {dir_prob_cond * 100.0:.1f}% < {eff_min_prob * 100.0:.1f}% threshold."
             ),
-        },
-        {
-            "name": "stage2_15m_sniper_trigger",
-            "passed": sniper_ok,
-            "value": sniper_15m.get("primary_trigger") or "WAITING",
-            "threshold": "Sweep / FVG / VWAP / MSS",
-            "reason": str(sniper_15m.get("reason") or "Waiting for 15m sniper trigger."),
-        },
-        {
-            "name": "regime_not_sideways",
-            "passed": regime != "SIDEWAYS",
-            "value": regime,
-            "threshold": "!= SIDEWAYS",
+        })
+        if not bias_passed:
+            rejection_codes.append("REJECTED_LOW_DIRECTIONAL_PROBABILITY")
+
+    if max_neutral_prob is not None:
+        neut_ok = p_neutral < max_neutral_prob
+        gates.append({
+            "name": "neutral_probability_guard",
+            "code": "REJECTED_HIGH_NEUTRAL_PROBABILITY",
+            "passed": neut_ok,
+            "value": round(p_neutral * 100.0, 1),
+            "threshold": round(max_neutral_prob * 100.0, 1),
             "reason": (
-                f"Regime {regime} supports 1H expansion targets."
-                if regime != "SIDEWAYS"
-                else "Skipping SIDEWAYS chop (1H expansion targets stall in range)."
+                f"P_neutral {p_neutral * 100.0:.1f}% < {max_neutral_prob * 100.0:.0f}% cap."
+                if neut_ok
+                else f"REJECTED_HIGH_NEUTRAL_PROBABILITY: P_neutral {p_neutral * 100.0:.1f}% >= {max_neutral_prob * 100.0:.0f}%."
             ),
-        },
-        {
-            "name": "model_agreement",
-            "passed": hourly_disagreement <= max_disagreement,
-            "value": round(hourly_disagreement, 3),
-            "threshold": max_disagreement,
-            "reason": f"1H TCN-GRU vs LightGBM disagreement {hourly_disagreement:.3f} (max {max_disagreement}).",
-        },
-        {
-            "name": "event_risk_lockout",
-            "passed": not in_event_risk_window,
-            "value": in_event_risk_window,
-            "threshold": False,
-            "reason": "High-impact economic event window active." if in_event_risk_window else "No imminent high-impact news.",
-        },
-    ]
+        })
+        if not neut_ok:
+            rejection_codes.append("REJECTED_HIGH_NEUTRAL_PROBABILITY")
+
+    if entry_expiry_max_minute is not None and m15_bar_minute is not None:
+        exp_ok = m15_bar_minute <= entry_expiry_max_minute
+        gates.append({
+            "name": "intrahour_entry_expiry",
+            "code": "REJECTED_ENTRY_EXPIRED",
+            "passed": exp_ok,
+            "value": m15_bar_minute,
+            "threshold": entry_expiry_max_minute,
+            "reason": (
+                f"Entry minute :{m15_bar_minute:02d} <= :{entry_expiry_max_minute:02d} cutoff."
+                if exp_ok
+                else f"REJECTED_ENTRY_EXPIRED: :{m15_bar_minute:02d} exceeds :{entry_expiry_max_minute:02d} entry window."
+            ),
+        })
+        if not exp_ok:
+            rejection_codes.append("REJECTED_ENTRY_EXPIRED")
+
+    if min_remaining_move_atr_1h is not None:
+        min_rem_usd = min_remaining_move_atr_1h * atr_1h_safe
+        rem_ok = remaining_move_usd >= min_rem_usd
+        gates.append({
+            "name": "remaining_move_guard",
+            "code": "REJECTED_INSUFFICIENT_REMAINING_MOVE",
+            "passed": rem_ok,
+            "value": remaining_move_usd,
+            "threshold": round(min_rem_usd, 2),
+            "reason": (
+                f"Remaining move ${remaining_move_usd:.2f} >= ${min_rem_usd:.2f} ({min_remaining_move_atr_1h}×ATR_1h)."
+                if rem_ok
+                else f"REJECTED_INSUFFICIENT_REMAINING_MOVE: ${remaining_move_usd:.2f} < ${min_rem_usd:.2f}."
+            ),
+        })
+        if not rem_ok:
+            rejection_codes.append("REJECTED_INSUFFICIENT_REMAINING_MOVE")
+
+    if max_spread_to_sl_ratio is not None or max_cost_to_reward_ratio is not None:
+        if live_spread_usd is None or spread_to_sl is None or cost_to_reward is None:
+            spd_ok = False
+            spd_reason = "REJECTED_EXCESSIVE_SPREAD: Live spread unavailable (failing safely)."
+        else:
+            ok_sl = (spread_to_sl <= max_spread_to_sl_ratio) if max_spread_to_sl_ratio is not None else True
+            ok_rw = (cost_to_reward <= max_cost_to_reward_ratio) if max_cost_to_reward_ratio is not None else True
+            spd_ok = ok_sl and ok_rw
+            spd_reason = (
+                f"Spread ${live_spread_usd:.2f} ({spread_to_sl * 100:.1f}% of SL, cost {cost_to_reward * 100:.1f}% of TP1)."
+                if spd_ok
+                else f"REJECTED_EXCESSIVE_SPREAD: spread/SL={spread_to_sl * 100:.1f}%, cost/TP1={cost_to_reward * 100:.1f}%."
+            )
+        gates.append({
+            "name": "spread_to_risk_filter",
+            "code": "REJECTED_EXCESSIVE_SPREAD",
+            "passed": spd_ok,
+            "value": round(spread_to_sl, 3) if spread_to_sl is not None else None,
+            "threshold": max_spread_to_sl_ratio,
+            "reason": spd_reason,
+        })
+        if not spd_ok:
+            rejection_codes.append("REJECTED_EXCESSIVE_SPREAD")
+
+    gates.append({
+        "name": "stage2_15m_sniper_trigger",
+        "code": "REJECTED_NO_M15_TRIGGER",
+        "passed": sniper_ok,
+        "value": sniper_15m.get("primary_trigger") or "WAITING",
+        "threshold": "VWAP Pullback / FVG Retracement",
+        "reason": str(sniper_15m.get("reason") or "Waiting for 15m sniper trigger."),
+    })
+    if not sniper_ok:
+        rejection_codes.append("REJECTED_NO_M15_TRIGGER")
+
+    regime_ok = (regime != "SIDEWAYS") and (not skip_low_volatility or regime != "LOW_VOLATILITY")
+    gates.append({
+        "name": "regime_not_sideways",
+        "code": "REJECTED_SIDEWAYS_REGIME",
+        "passed": regime_ok,
+        "value": regime,
+        "threshold": "!= SIDEWAYS" + (" & != LOW_VOLATILITY" if skip_low_volatility else ""),
+        "reason": (
+            f"Regime {regime} supports 1H expansion targets."
+            if regime_ok
+            else f"Skipping {regime} regime (1H expansion targets stall)."
+        ),
+    })
+    if not regime_ok:
+        rejection_codes.append("REJECTED_SIDEWAYS_REGIME")
+
+    agree_ok = hourly_disagreement <= max_disagreement
+    gates.append({
+        "name": "model_agreement",
+        "code": "REJECTED_ENSEMBLE_DISAGREEMENT",
+        "passed": agree_ok,
+        "value": round(hourly_disagreement, 3),
+        "threshold": max_disagreement,
+        "reason": f"1H TCN-GRU vs LightGBM disagreement {hourly_disagreement:.3f} (max {max_disagreement}).",
+    })
+    if not agree_ok:
+        rejection_codes.append("REJECTED_ENSEMBLE_DISAGREEMENT")
+
+    gates.append({
+        "name": "event_risk_lockout",
+        "code": "REJECTED_ECONOMIC_EVENT",
+        "passed": not ev_blocked,
+        "value": {"blocked": ev_blocked, "feed_status": ev_feed},
+        "threshold": False,
+        "reason": ev_reason,
+    })
+    if ev_blocked:
+        rejection_codes.append("REJECTED_ECONOMIC_EVENT")
 
     all_passed = all(g["passed"] for g in gates)
-    decision = ("BUY" if bias_dir == "BULLISH" else "SELL") if all_passed else "NO_TRADE"
+    active_dir = raw_bias if (use_ev_score_gate and all_passed) else bias_dir
+    decision = ("BUY" if active_dir == "BULLISH" else "SELL") if all_passed else "NO_TRADE"
     if decision == "NO_TRADE":
         tier = "NONE"
 
-    # Compute 1H expansion target & tight 15m structural SL
-    atr_15_safe = max(atr_15m, 1.5)
-    atr_1h_safe = max(atr_1h, atr_15_safe * 1.8, 4.0)
-
-    # Conditional 1H target price (if bias active, project 1H expansion; else raw 1H expected move)
-    if bias_dir == "BULLISH":
-        projected_move = max(abs(hourly_expected_move_usd), 1.0 * atr_1h_safe)
-    elif bias_dir == "BEARISH":
-        projected_move = -max(abs(hourly_expected_move_usd), 1.0 * atr_1h_safe)
+    # Anchored predicted close (does NOT drift with M15 close when h1_reference_price is provided!)
+    if active_dir in ("BULLISH", "BEARISH"):
+        predicted_close = original_target
+        projected_move = round(original_target - reference_price, 2)
     else:
         projected_move = hourly_expected_move_usd
+        predicted_close = round(reference_price + projected_move, 2)
 
-    predicted_close = round(reference_price + projected_move, 2)
-    interval_low = round(reference_price + hourly_expected_move_usd - hourly_conformal_q80_usd, 2)
-    interval_high = round(reference_price + hourly_expected_move_usd + hourly_conformal_q80_usd, 2)
+    interval_low = round(h1_ref + hourly_expected_move_usd - hourly_conformal_q80_usd, 2)
+    interval_high = round(h1_ref + hourly_expected_move_usd + hourly_conformal_q80_usd, 2)
 
     if decision in ("BUY", "SELL"):
-        macro_notice = f"1H {bias_dir} Bias → {sniper_15m.get('primary_trigger')}"
+        macro_notice = f"1H {active_dir} Bias → {sniper_15m.get('primary_trigger')}"
     elif bias_dir != "NEUTRAL":
-        macro_notice = f"1H {bias_dir} Bias ({dir_prob_cond * 100.0:.1f}%) — waiting for 15m Sweep / FVG / VWAP / MSS"
+        macro_notice = f"1H {bias_dir} Bias ({dir_prob_cond * 100.0:.1f}%) — {rejection_codes[0] if rejection_codes else 'waiting for 15m VWAP/FVG'}"
     elif daily_dir in ("BULLISH", "BEARISH"):
         macro_notice = f"1H neutral · Longer-term {daily_dir.lower()} Daily (1D) bias active"
     else:
@@ -444,51 +630,26 @@ def build_two_stage_decision(
 
     trade_setup: dict[str, Any] | None = None
     if decision in ("BUY", "SELL"):
-        anchor = sniper_15m.get("sl_anchor_price")
-        sl_label = sniper_15m.get("sl_anchor_label") or f"1.0×15m ATR (${atr_15_safe:.2f})"
-        min_sl = 0.6 * atr_15_safe
-        max_sl = 1.5 * atr_15_safe
-
-        if decision == "BUY":
-            if anchor is not None and min_sl <= (reference_price - float(anchor)) <= max_sl:
-                sl_price = round(float(anchor) - 0.15 * atr_15_safe, 2)
-            else:
-                sl_price = round(reference_price - 1.0 * atr_15_safe, 2)
-            sl_dist = max(reference_price - sl_price, 1.0)
-            tp1_dist = max(1.2 * atr_1h_safe, min_rr * sl_dist)
-            tp1 = round(reference_price + tp1_dist, 2)
-            tp2 = round(reference_price + max(1.8 * atr_1h_safe, 2.8 * sl_dist), 2)
-            tp3 = round(reference_price + max(2.4 * atr_1h_safe, 3.6 * sl_dist), 2)
-        else:
-            if anchor is not None and min_sl <= (float(anchor) - reference_price) <= max_sl:
-                sl_price = round(float(anchor) + 0.15 * atr_15_safe, 2)
-            else:
-                sl_price = round(reference_price + 1.0 * atr_15_safe, 2)
-            sl_dist = max(sl_price - reference_price, 1.0)
-            tp1_dist = max(1.2 * atr_1h_safe, min_rr * sl_dist)
-            tp1 = round(reference_price - tp1_dist, 2)
-            tp2 = round(reference_price - max(1.8 * atr_1h_safe, 2.8 * sl_dist), 2)
-            tp3 = round(reference_price - max(2.4 * atr_1h_safe, 3.6 * sl_dist), 2)
-
-        rr_tp1 = round(abs(tp1 - reference_price) / max(sl_dist, 1e-6), 2)
-        rr_tp2 = round(abs(tp2 - reference_price) / max(sl_dist, 1e-6), 2)
+        rr_tp1 = round(abs(cand_tp1 - reference_price) / max(cand_sl_dist, 1e-6), 2)
+        rr_tp2 = round(abs(cand_tp2 - reference_price) / max(cand_sl_dist, 1e-6), 2)
         trade_setup = {
             "direction": decision,
             "entry_type": "MARKET",
             "entry_price": round(reference_price, 2),
-            "stop_loss": sl_price,
-            "sl_distance_usd": round(sl_dist, 2),
+            "stop_loss": cand_sl,
+            "sl_distance_usd": round(cand_sl_dist, 2),
             "structure_basis": f"{sniper_15m.get('primary_trigger')} · {sl_label}",
-            "take_profit_1": tp1,
-            "take_profit_2": tp2,
-            "take_profit_3": tp3,
+            "take_profit_1": cand_tp1,
+            "take_profit_2": cand_tp2,
+            "take_profit_3": cand_tp3,
             "risk_reward_tp1": rr_tp1,
             "risk_reward_tp2": rr_tp2,
+            "net_rr_tp1": round(net_rr, 2),
             "trigger_key": (sniper_15m.get("triggers_fired") or [None])[0],
             "trigger_label": sniper_15m.get("primary_trigger"),
             "invalidation": [
-                f"15m structure breaks beyond ${sl_price:.2f} ({sl_label})",
-                "1H ML bias flips direction",
+                f"15m structure breaks beyond ${cand_sl:.2f} ({sl_label})",
+                "1H ML bias flips direction or 2-hour time-stop reached",
             ],
         }
 
@@ -501,7 +662,7 @@ def build_two_stage_decision(
             "up": round(p_up, 4),
         },
         "directional_prob_pct": round(dir_prob_cond * 100.0, 1),
-        "direction": bias_dir,
+        "direction": active_dir,
         "predicted_close": predicted_close,
         "expected_move_usd": round(projected_move, 2),
         "expected_move_pct": round((projected_move / max(reference_price, 1.0)) * 100.0, 4),
@@ -510,11 +671,28 @@ def build_two_stage_decision(
         "tier": tier,
         "decision": decision,
         "disagreement": round(hourly_disagreement, 4),
+        "rejection_codes": rejection_codes,
+        "execution_context": {
+            "h1_reference_price": round(h1_ref, 2),
+            "original_target": original_target,
+            "distance_travelled_usd": distance_travelled_usd,
+            "remaining_move_usd": remaining_move_usd,
+            "elapsed_m15_bars": elapsed_bars,
+            "remaining_minutes_in_1h": remaining_minutes,
+            "live_spread_usd": round(live_spread_usd, 3) if live_spread_usd is not None else None,
+            "spread_to_sl_ratio": round(spread_to_sl, 4) if spread_to_sl is not None else None,
+            "cost_to_reward_ratio": round(cost_to_reward, 4) if cost_to_reward is not None else None,
+            "net_rr": round(net_rr, 2),
+            "ev_r": ev_r,
+            "h4_direction": h4_direction,
+            "h4_disagrees": h4_disagrees,
+        },
         "confluence": {
             "state": confluence_state,
-            "hourly_direction": bias_dir,
+            "hourly_direction": active_dir,
             "hourly_confidence": round(dir_prob_cond * 100.0, 1),
             "daily_direction": daily_dir,
+            "h4_direction": h4_direction,
             "macro_trend_notice": macro_notice,
             "sniper_15m": sniper_15m,
         },

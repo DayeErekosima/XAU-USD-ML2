@@ -115,9 +115,32 @@ def _persist_prediction(pred: dict[str, Any]) -> dict[str, Any]:
         return row
 
 
+def compute_evaluation_window(
+    *,
+    horizon: str,
+    pipeline_version: str,
+    reference_candle_ts: datetime,
+    target_candle_ts: datetime,
+) -> tuple[str, datetime]:
+    """
+    Step 1.4: Pure horizon resolution for prediction evaluation.
+    - Standalone '1h' forecasts evaluate against the completed 1h candle at `target_candle_ts` (ref + 1h).
+    - Two-Stage '15min' execution signals carry a 1H expansion target, so they MUST NOT be graded
+      after 15 minutes; they evaluate against the 15min bar closing 1 full hour after entry
+      (bar opening at `reference_candle_ts + 45min`, whose close is `reference_candle_ts + 60min`).
+    - Legacy standalone '15min' forecasts evaluate at `target_candle_ts` on `15min`.
+    """
+    if horizon == "1h":
+        return "1h", target_candle_ts
+    if pipeline_version.startswith("two-stage"):
+        # Reference bar [t, t+15m] -> 1h forward window ends at t+75m -> bar opening at t+60m
+        return "15min", reference_candle_ts + timedelta(minutes=60)
+    return "15min", target_candle_ts
+
+
 @router.post("/evaluate")
 def evaluate_pending_predictions():
-    """Automatically matures PENDING 15min & 1h predictions once their target candle closes in market_candles."""
+    """Automatically matures PENDING predictions strictly on their true evaluation horizon."""
     engine = get_engine()
     if engine is None:
         return ok_response({"evaluated": 0, "voided": 0})
@@ -139,9 +162,17 @@ def evaluate_pending_predictions():
     with engine.begin() as conn:
         for row in pending:
             hz = str(row["horizon"])
+            pv = str(row.get("pipeline_version") or "")
+            rts = row["reference_candle_ts"]
             tts = row["target_candle_ts"]
-            df_ref = df_15m if hz == "15min" else df_1h
-            ts_key = tts if tts in df_ref.index else None
+            eval_tf, eval_ts = compute_evaluation_window(
+                horizon=hz,
+                pipeline_version=pv,
+                reference_candle_ts=rts,
+                target_candle_ts=tts,
+            )
+            df_ref = df_15m if eval_tf == "15min" else df_1h
+            ts_key = eval_ts if eval_ts in df_ref.index else None
 
             if ts_key is not None:
                 bar = df_ref.loc[ts_key]
@@ -159,24 +190,26 @@ def evaluate_pending_predictions():
                 else:
                     outcome = "INCORRECT"
                 abs_err = round(abs(float(row["predicted_close"]) - act_close), 4)
-                conn.execute(
+                res = conn.execute(
                     text(
                         """
                         UPDATE ml_predictions
                         SET status = 'MATURED', actual_close = :ac, actual_high = :ah, actual_low = :al,
                             actual_direction = :ad, outcome = :oc, abs_error_usd = :ae, evaluated_at = now()
-                        WHERE id = :id
+                        WHERE id = :id AND status = 'PENDING'
                         """
                     ),
                     {"ac": act_close, "ah": act_high, "al": act_low, "ad": act_dir, "oc": outcome, "ae": abs_err, "id": row["id"]},
                 )
-                evaluated += 1
-            elif now_utc - tts > timedelta(hours=4):
-                conn.execute(
-                    text("UPDATE ml_predictions SET status = 'VOID', outcome = 'VOID', evaluated_at = now() WHERE id = :id"),
+                if res.rowcount:
+                    evaluated += 1
+            elif now_utc - eval_ts > timedelta(hours=4):
+                res = conn.execute(
+                    text("UPDATE ml_predictions SET status = 'VOID', outcome = 'VOID', evaluated_at = now() WHERE id = :id AND status = 'PENDING'"),
                     {"id": row["id"]},
                 )
-                voided += 1
+                if res.rowcount:
+                    voided += 1
 
     return ok_response({"evaluated": evaluated, "voided": voided})
 

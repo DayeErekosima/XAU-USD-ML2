@@ -1,0 +1,2362 @@
+{
+  "h1_only_ml_oos": {
+    "n_samples": 4142,
+    "accuracy": 0.3899,
+    "balanced_accuracy": 0.3841,
+    "macro_f1": 0.3772,
+    "log_loss": 1.0864,
+    "brier_score": 0.6582,
+    "directional_accuracy": 0.525,
+    "directional_coverage": 0.5188,
+    "high_conf_dir_accuracy": null,
+    "high_conf_coverage": 0.0,
+    "mae_usd": 9.3536,
+    "rmse_usd": 13.3225
+  },
+  "h4_plus_h1_ml_oos": {
+    "n_samples": 4142,
+    "accuracy": 0.3921,
+    "balanced_accuracy": 0.3864,
+    "macro_f1": 0.3795,
+    "log_loss": 1.0879,
+    "brier_score": 0.6592,
+    "directional_accuracy": 0.5286,
+    "directional_coverage": 0.5191,
+    "high_conf_dir_accuracy": null,
+    "high_conf_coverage": 0.0,
+    "mae_usd": 9.353,
+    "rmse_usd": 13.3221
+  },
+  "h1_only_calibration": {
+    "n_samples": 4142,
+    "classes": {
+      "p_down": {
+        "ece": 0.0094,
+        "buckets": [
+          {
+            "bin": "0.12-0.25",
+            "count": 236,
+            "mean_pred": 0.2348,
+            "observed_freq": 0.3008
+          },
+          {
+            "bin": "0.25-0.38",
+            "count": 3242,
+            "mean_pred": 0.3144,
+            "observed_freq": 0.3168
+          },
+          {
+            "bin": "0.38-0.50",
+            "count": 662,
+            "mean_pred": 0.402,
+            "observed_freq": 0.426
+          },
+          {
+            "bin": "0.50-0.62",
+            "count": 2,
+            "mean_pred": 0.52,
+            "observed_freq": 0.5
+          }
+        ]
+      },
+      "p_neutral": {
+        "ece": 0.0136,
+        "buckets": [
+          {
+            "bin": "0.12-0.25",
+            "count": 517,
+            "mean_pred": 0.2249,
+            "observed_freq": 0.2456
+          },
+          {
+            "bin": "0.25-0.38",
+            "count": 2183,
+            "mean_pred": 0.3163,
+            "observed_freq": 0.3298
+          },
+          {
+            "bin": "0.38-0.50",
+            "count": 1360,
+            "mean_pred": 0.4224,
+            "observed_freq": 0.4324
+          },
+          {
+            "bin": "0.50-0.62",
+            "count": 82,
+            "mean_pred": 0.5189,
+            "observed_freq": 0.4878
+          }
+        ]
+      },
+      "p_up": {
+        "ece": 0.0222,
+        "buckets": [
+          {
+            "bin": "0.12-0.25",
+            "count": 138,
+            "mean_pred": 0.2364,
+            "observed_freq": 0.2101
+          },
+          {
+            "bin": "0.25-0.38",
+            "count": 3229,
+            "mean_pred": 0.3187,
+            "observed_freq": 0.3026
+          },
+          {
+            "bin": "0.38-0.50",
+            "count": 765,
+            "mean_pred": 0.4045,
+            "observed_freq": 0.3582
+          },
+          {
+            "bin": "0.50-0.62",
+            "count": 10,
+            "mean_pred": 0.5153,
+            "observed_freq": 0.6
+          }
+        ]
+      }
+    },
+    "p_neutral_quantiles": {
+      "p25": 0.2834,
+      "p50": 0.3434,
+      "p75": 0.3982,
+      "p90": 0.4483,
+      "pct_ge_55": 0.12
+    },
+    "conditional_dir": {
+      "n_non_neutral": 2667,
+      "ece": 0.0311,
+      "buckets": [
+        {
+          "bin": "50-52%",
+          "count": 929,
+          "mean_pred": 0.5098,
+          "observed_acc": 0.4844
+        },
+        {
+          "bin": "52-54%",
+          "count": 724,
+          "mean_pred": 0.5296,
+          "observed_acc": 0.5276
+        },
+        {
+          "bin": "54-56%",
+          "count": 519,
+          "mean_pred": 0.5491,
+          "observed_acc": 0.4721
+        },
+        {
+          "bin": "56-57%",
+          "count": 273,
+          "mean_pred": 0.5688,
+          "observed_acc": 0.5348
+        },
+        {
+          "bin": "57-100%",
+          "count": 222,
+          "mean_pred": 0.6023,
+          "observed_acc": 0.5631
+        }
+      ]
+    }
+  },
+  "h4_plus_h1_calibration": {
+    "n_samples": 4142,
+    "classes": {
+      "p_down": {
+        "ece": 0.0105,
+        "buckets": [
+          {
+            "bin": "0.12-0.25",
+            "count": 248,
+            "mean_pred": 0.2329,
+            "observed_freq": 0.2903
+          },
+          {
+            "bin": "0.25-0.38",
+            "count": 3254,
+            "mean_pred": 0.3141,
+            "observed_freq": 0.3187
+          },
+          {
+            "bin": "0.38-0.50",
+            "count": 638,
+            "mean_pred": 0.402,
+            "observed_freq": 0.4248
+          },
+          {
+            "bin": "0.50-0.62",
+            "count": 2,
+            "mean_pred": 0.5228,
+            "observed_freq": 0.5
+          }
+        ]
+      },
+      "p_neutral": {
+        "ece": 0.0121,
+        "buckets": [
+          {
+            "bin": "0.12-0.25",
+            "count": 515,
+            "mean_pred": 0.2241,
+            "observed_freq": 0.2544
+          },
+          {
+            "bin": "0.25-0.38",
+            "count": 2193,
+            "mean_pred": 0.3167,
+            "observed_freq": 0.3279
+          },
+          {
+            "bin": "0.38-0.50",
+            "count": 1343,
+            "mean_pred": 0.4222,
+            "observed_freq": 0.4281
+          },
+          {
+            "bin": "0.50-0.62",
+            "count": 91,
+            "mean_pred": 0.5246,
+            "observed_freq": 0.5495
+          }
+        ]
+      },
+      "p_up": {
+        "ece": 0.0226,
+        "buckets": [
+          {
+            "bin": "0.12-0.25",
+            "count": 135,
+            "mean_pred": 0.235,
+            "observed_freq": 0.2296
+          },
+          {
+            "bin": "0.25-0.38",
+            "count": 3248,
+            "mean_pred": 0.32,
+            "observed_freq": 0.3039
+          },
+          {
+            "bin": "0.38-0.50",
+            "count": 751,
+            "mean_pred": 0.4057,
+            "observed_freq": 0.3515
+          },
+          {
+            "bin": "0.50-0.62",
+            "count": 8,
+            "mean_pred": 0.5162,
+            "observed_freq": 0.5
+          }
+        ]
+      }
+    },
+    "p_neutral_quantiles": {
+      "p25": 0.2849,
+      "p50": 0.3439,
+      "p75": 0.3978,
+      "p90": 0.448,
+      "pct_ge_55": 0.22
+    },
+    "conditional_dir": {
+      "n_non_neutral": 2667,
+      "ece": 0.0297,
+      "buckets": [
+        {
+          "bin": "50-52%",
+          "count": 942,
+          "mean_pred": 0.5095,
+          "observed_acc": 0.518
+        },
+        {
+          "bin": "52-54%",
+          "count": 761,
+          "mean_pred": 0.5296,
+          "observed_acc": 0.5112
+        },
+        {
+          "bin": "54-56%",
+          "count": 477,
+          "mean_pred": 0.549,
+          "observed_acc": 0.5031
+        },
+        {
+          "bin": "56-57%",
+          "count": 285,
+          "mean_pred": 0.569,
+          "observed_acc": 0.4842
+        },
+        {
+          "bin": "57-100%",
+          "count": 202,
+          "mean_pred": 0.6046,
+          "observed_acc": 0.5495
+        }
+      ]
+    }
+  },
+  "experiments": {
+    "A_Baseline_54": {
+      "days": 180,
+      "include_h4_features": false,
+      "breakeven_at_1r": false,
+      "total_trades": 344,
+      "winning_trades": 131,
+      "losing_trades": 213,
+      "win_rate_pct": 38.1,
+      "profit_factor": 0.95,
+      "net_pnl_usd": -2044.24,
+      "gross_profit_usd": 35243.5,
+      "gross_loss_usd": 37287.76,
+      "total_costs_usd": 5704.28,
+      "max_drawdown_pct": 65.11,
+      "avg_r": 0.001,
+      "sharpe_ratio": 0.02,
+      "avg_hold_minutes": 75.2,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.25,
+        "mean_mae_r": 1.0,
+        "pct_reached_1_0r": 46.5,
+        "pct_reached_1_8r": 28.2
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 45,
+        "capture_rate_pct": 2.16,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 1951,
+          "REJECTED_LOW_DIRECTIONAL_PROBABILITY": 1304,
+          "REJECTED_SIDEWAYS_REGIME": 748,
+          "MISSED_OTHER": 32
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 102,
+          "wins": 41,
+          "pnl": -1819.21
+        },
+        "15": {
+          "trades": 78,
+          "wins": 27,
+          "pnl": -1292.38
+        },
+        "30": {
+          "trades": 71,
+          "wins": 21,
+          "pnl": -2070.71
+        },
+        "45": {
+          "trades": 93,
+          "wins": 42,
+          "pnl": 3138.04
+        }
+      },
+      "regime_breakdown": {
+        "LOW_VOLATILITY": {
+          "trades": 107,
+          "wins": 35,
+          "pnl": -2777.4
+        },
+        "TRENDING_BEARISH": {
+          "trades": 115,
+          "wins": 50,
+          "pnl": 1227.18
+        },
+        "TRENDING_BULLISH": {
+          "trades": 97,
+          "wins": 34,
+          "pnl": -869.11
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 25,
+          "wins": 12,
+          "pnl": 375.07
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3899,
+        "balanced_accuracy": 0.3841,
+        "macro_f1": 0.3772,
+        "log_loss": 1.0864,
+        "brier_score": 0.6582,
+        "directional_accuracy": 0.525,
+        "directional_coverage": 0.5188,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.3536,
+        "rmse_usd": 13.3225
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0094,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 236,
+                "mean_pred": 0.2348,
+                "observed_freq": 0.3008
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3242,
+                "mean_pred": 0.3144,
+                "observed_freq": 0.3168
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 662,
+                "mean_pred": 0.402,
+                "observed_freq": 0.426
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.52,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0136,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 517,
+                "mean_pred": 0.2249,
+                "observed_freq": 0.2456
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2183,
+                "mean_pred": 0.3163,
+                "observed_freq": 0.3298
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1360,
+                "mean_pred": 0.4224,
+                "observed_freq": 0.4324
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 82,
+                "mean_pred": 0.5189,
+                "observed_freq": 0.4878
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0222,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 138,
+                "mean_pred": 0.2364,
+                "observed_freq": 0.2101
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3229,
+                "mean_pred": 0.3187,
+                "observed_freq": 0.3026
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 765,
+                "mean_pred": 0.4045,
+                "observed_freq": 0.3582
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 10,
+                "mean_pred": 0.5153,
+                "observed_freq": 0.6
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2834,
+          "p50": 0.3434,
+          "p75": 0.3982,
+          "p90": 0.4483,
+          "pct_ge_55": 0.12
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0311,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 929,
+              "mean_pred": 0.5098,
+              "observed_acc": 0.4844
+            },
+            {
+              "bin": "52-54%",
+              "count": 724,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5276
+            },
+            {
+              "bin": "54-56%",
+              "count": 519,
+              "mean_pred": 0.5491,
+              "observed_acc": 0.4721
+            },
+            {
+              "bin": "56-57%",
+              "count": 273,
+              "mean_pred": 0.5688,
+              "observed_acc": 0.5348
+            },
+            {
+              "bin": "57-100%",
+              "count": 222,
+              "mean_pred": 0.6023,
+              "observed_acc": 0.5631
+            }
+          ]
+        }
+      }
+    },
+    "A2_Baseline_56": {
+      "days": 180,
+      "include_h4_features": false,
+      "breakeven_at_1r": false,
+      "total_trades": 170,
+      "winning_trades": 72,
+      "losing_trades": 98,
+      "win_rate_pct": 42.4,
+      "profit_factor": 1.11,
+      "net_pnl_usd": 3634.16,
+      "gross_profit_usd": 37403.31,
+      "gross_loss_usd": 33769.14,
+      "total_costs_usd": 5423.11,
+      "max_drawdown_pct": 28.87,
+      "avg_r": 0.086,
+      "sharpe_ratio": 0.86,
+      "avg_hold_minutes": 74.8,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.35,
+        "mean_mae_r": 0.96,
+        "pct_reached_1_0r": 51.8,
+        "pct_reached_1_8r": 32.4
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 23,
+        "capture_rate_pct": 1.11,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 2025,
+          "REJECTED_LOW_DIRECTIONAL_PROBABILITY": 1711,
+          "REJECTED_SIDEWAYS_REGIME": 748,
+          "MISSED_OTHER": 9
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 53,
+          "wins": 19,
+          "pnl": -4902.95
+        },
+        "15": {
+          "trades": 33,
+          "wins": 17,
+          "pnl": 3751.35
+        },
+        "30": {
+          "trades": 31,
+          "wins": 11,
+          "pnl": -657.98
+        },
+        "45": {
+          "trades": 53,
+          "wins": 25,
+          "pnl": 5443.76
+        }
+      },
+      "regime_breakdown": {
+        "LOW_VOLATILITY": {
+          "trades": 45,
+          "wins": 18,
+          "pnl": -1597.14
+        },
+        "TRENDING_BEARISH": {
+          "trades": 65,
+          "wins": 29,
+          "pnl": 3164.86
+        },
+        "TRENDING_BULLISH": {
+          "trades": 48,
+          "wins": 18,
+          "pnl": 419.29
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 12,
+          "wins": 7,
+          "pnl": 1647.17
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3899,
+        "balanced_accuracy": 0.3841,
+        "macro_f1": 0.3772,
+        "log_loss": 1.0864,
+        "brier_score": 0.6582,
+        "directional_accuracy": 0.525,
+        "directional_coverage": 0.5188,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.3536,
+        "rmse_usd": 13.3225
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0094,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 236,
+                "mean_pred": 0.2348,
+                "observed_freq": 0.3008
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3242,
+                "mean_pred": 0.3144,
+                "observed_freq": 0.3168
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 662,
+                "mean_pred": 0.402,
+                "observed_freq": 0.426
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.52,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0136,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 517,
+                "mean_pred": 0.2249,
+                "observed_freq": 0.2456
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2183,
+                "mean_pred": 0.3163,
+                "observed_freq": 0.3298
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1360,
+                "mean_pred": 0.4224,
+                "observed_freq": 0.4324
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 82,
+                "mean_pred": 0.5189,
+                "observed_freq": 0.4878
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0222,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 138,
+                "mean_pred": 0.2364,
+                "observed_freq": 0.2101
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3229,
+                "mean_pred": 0.3187,
+                "observed_freq": 0.3026
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 765,
+                "mean_pred": 0.4045,
+                "observed_freq": 0.3582
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 10,
+                "mean_pred": 0.5153,
+                "observed_freq": 0.6
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2834,
+          "p50": 0.3434,
+          "p75": 0.3982,
+          "p90": 0.4483,
+          "pct_ge_55": 0.12
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0311,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 929,
+              "mean_pred": 0.5098,
+              "observed_acc": 0.4844
+            },
+            {
+              "bin": "52-54%",
+              "count": 724,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5276
+            },
+            {
+              "bin": "54-56%",
+              "count": 519,
+              "mean_pred": 0.5491,
+              "observed_acc": 0.4721
+            },
+            {
+              "bin": "56-57%",
+              "count": 273,
+              "mean_pred": 0.5688,
+              "observed_acc": 0.5348
+            },
+            {
+              "bin": "57-100%",
+              "count": 222,
+              "mean_pred": 0.6023,
+              "observed_acc": 0.5631
+            }
+          ]
+        }
+      }
+    },
+    "B_Staleness_Expiry": {
+      "days": 180,
+      "include_h4_features": false,
+      "breakeven_at_1r": false,
+      "total_trades": 284,
+      "winning_trades": 108,
+      "losing_trades": 176,
+      "win_rate_pct": 38.0,
+      "profit_factor": 0.9,
+      "net_pnl_usd": -3182.84,
+      "gross_profit_usd": 28601.36,
+      "gross_loss_usd": 31784.24,
+      "total_costs_usd": 4901.06,
+      "max_drawdown_pct": 65.48,
+      "avg_r": -0.022,
+      "sharpe_ratio": -0.28,
+      "avg_hold_minutes": 77.7,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.22,
+        "mean_mae_r": 1.0,
+        "pct_reached_1_0r": 47.2,
+        "pct_reached_1_8r": 26.8
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 45,
+        "capture_rate_pct": 2.16,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 1951,
+          "REJECTED_LOW_DIRECTIONAL_PROBABILITY": 1304,
+          "REJECTED_SIDEWAYS_REGIME": 748,
+          "REJECTED_INSUFFICIENT_REMAINING_MOVE": 36,
+          "MISSED_OTHER": 30
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 126,
+          "wins": 58,
+          "pnl": 1005.75
+        },
+        "15": {
+          "trades": 84,
+          "wins": 29,
+          "pnl": -2048.09
+        },
+        "30": {
+          "trades": 74,
+          "wins": 21,
+          "pnl": -2140.54
+        },
+        "45": {
+          "trades": 0,
+          "wins": 0,
+          "pnl": 0.0
+        }
+      },
+      "regime_breakdown": {
+        "LOW_VOLATILITY": {
+          "trades": 85,
+          "wins": 30,
+          "pnl": -1756.82
+        },
+        "TRENDING_BEARISH": {
+          "trades": 102,
+          "wins": 42,
+          "pnl": -1028.72
+        },
+        "TRENDING_BULLISH": {
+          "trades": 77,
+          "wins": 27,
+          "pnl": -800.09
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 20,
+          "wins": 9,
+          "pnl": 402.75
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3899,
+        "balanced_accuracy": 0.3841,
+        "macro_f1": 0.3772,
+        "log_loss": 1.0864,
+        "brier_score": 0.6582,
+        "directional_accuracy": 0.525,
+        "directional_coverage": 0.5188,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.3536,
+        "rmse_usd": 13.3225
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0094,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 236,
+                "mean_pred": 0.2348,
+                "observed_freq": 0.3008
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3242,
+                "mean_pred": 0.3144,
+                "observed_freq": 0.3168
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 662,
+                "mean_pred": 0.402,
+                "observed_freq": 0.426
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.52,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0136,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 517,
+                "mean_pred": 0.2249,
+                "observed_freq": 0.2456
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2183,
+                "mean_pred": 0.3163,
+                "observed_freq": 0.3298
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1360,
+                "mean_pred": 0.4224,
+                "observed_freq": 0.4324
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 82,
+                "mean_pred": 0.5189,
+                "observed_freq": 0.4878
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0222,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 138,
+                "mean_pred": 0.2364,
+                "observed_freq": 0.2101
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3229,
+                "mean_pred": 0.3187,
+                "observed_freq": 0.3026
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 765,
+                "mean_pred": 0.4045,
+                "observed_freq": 0.3582
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 10,
+                "mean_pred": 0.5153,
+                "observed_freq": 0.6
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2834,
+          "p50": 0.3434,
+          "p75": 0.3982,
+          "p90": 0.4483,
+          "pct_ge_55": 0.12
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0311,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 929,
+              "mean_pred": 0.5098,
+              "observed_acc": 0.4844
+            },
+            {
+              "bin": "52-54%",
+              "count": 724,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5276
+            },
+            {
+              "bin": "54-56%",
+              "count": 519,
+              "mean_pred": 0.5491,
+              "observed_acc": 0.4721
+            },
+            {
+              "bin": "56-57%",
+              "count": 273,
+              "mean_pred": 0.5688,
+              "observed_acc": 0.5348
+            },
+            {
+              "bin": "57-100%",
+              "count": 222,
+              "mean_pred": 0.6023,
+              "observed_acc": 0.5631
+            }
+          ]
+        }
+      }
+    },
+    "C_Plus_NeutralGuard": {
+      "days": 180,
+      "include_h4_features": false,
+      "breakeven_at_1r": false,
+      "total_trades": 283,
+      "winning_trades": 107,
+      "losing_trades": 176,
+      "win_rate_pct": 37.8,
+      "profit_factor": 0.89,
+      "net_pnl_usd": -3546.64,
+      "gross_profit_usd": 27837.66,
+      "gross_loss_usd": 31384.33,
+      "total_costs_usd": 4821.26,
+      "max_drawdown_pct": 65.48,
+      "avg_r": -0.029,
+      "sharpe_ratio": -0.37,
+      "avg_hold_minutes": 77.5,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.22,
+        "mean_mae_r": 1.01,
+        "pct_reached_1_0r": 47.0,
+        "pct_reached_1_8r": 26.5
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 44,
+        "capture_rate_pct": 2.11,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 1951,
+          "REJECTED_LOW_DIRECTIONAL_PROBABILITY": 1304,
+          "REJECTED_SIDEWAYS_REGIME": 748,
+          "REJECTED_INSUFFICIENT_REMAINING_MOVE": 36,
+          "MISSED_OTHER": 30,
+          "REJECTED_HIGH_NEUTRAL_PROBABILITY": 6
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 125,
+          "wins": 57,
+          "pnl": 571.77
+        },
+        "15": {
+          "trades": 84,
+          "wins": 29,
+          "pnl": -2011.66
+        },
+        "30": {
+          "trades": 74,
+          "wins": 21,
+          "pnl": -2106.78
+        },
+        "45": {
+          "trades": 0,
+          "wins": 0,
+          "pnl": 0.0
+        }
+      },
+      "regime_breakdown": {
+        "LOW_VOLATILITY": {
+          "trades": 84,
+          "wins": 29,
+          "pnl": -2141.66
+        },
+        "TRENDING_BEARISH": {
+          "trades": 102,
+          "wins": 42,
+          "pnl": -986.61
+        },
+        "TRENDING_BULLISH": {
+          "trades": 77,
+          "wins": 27,
+          "pnl": -786.82
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 20,
+          "wins": 9,
+          "pnl": 368.42
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3899,
+        "balanced_accuracy": 0.3841,
+        "macro_f1": 0.3772,
+        "log_loss": 1.0864,
+        "brier_score": 0.6582,
+        "directional_accuracy": 0.525,
+        "directional_coverage": 0.5188,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.3536,
+        "rmse_usd": 13.3225
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0094,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 236,
+                "mean_pred": 0.2348,
+                "observed_freq": 0.3008
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3242,
+                "mean_pred": 0.3144,
+                "observed_freq": 0.3168
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 662,
+                "mean_pred": 0.402,
+                "observed_freq": 0.426
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.52,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0136,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 517,
+                "mean_pred": 0.2249,
+                "observed_freq": 0.2456
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2183,
+                "mean_pred": 0.3163,
+                "observed_freq": 0.3298
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1360,
+                "mean_pred": 0.4224,
+                "observed_freq": 0.4324
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 82,
+                "mean_pred": 0.5189,
+                "observed_freq": 0.4878
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0222,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 138,
+                "mean_pred": 0.2364,
+                "observed_freq": 0.2101
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3229,
+                "mean_pred": 0.3187,
+                "observed_freq": 0.3026
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 765,
+                "mean_pred": 0.4045,
+                "observed_freq": 0.3582
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 10,
+                "mean_pred": 0.5153,
+                "observed_freq": 0.6
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2834,
+          "p50": 0.3434,
+          "p75": 0.3982,
+          "p90": 0.4483,
+          "pct_ge_55": 0.12
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0311,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 929,
+              "mean_pred": 0.5098,
+              "observed_acc": 0.4844
+            },
+            {
+              "bin": "52-54%",
+              "count": 724,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5276
+            },
+            {
+              "bin": "54-56%",
+              "count": 519,
+              "mean_pred": 0.5491,
+              "observed_acc": 0.4721
+            },
+            {
+              "bin": "56-57%",
+              "count": 273,
+              "mean_pred": 0.5688,
+              "observed_acc": 0.5348
+            },
+            {
+              "bin": "57-100%",
+              "count": 222,
+              "mean_pred": 0.6023,
+              "observed_acc": 0.5631
+            }
+          ]
+        }
+      }
+    },
+    "D_Plus_SpreadFilter": {
+      "days": 180,
+      "include_h4_features": false,
+      "breakeven_at_1r": false,
+      "total_trades": 283,
+      "winning_trades": 107,
+      "losing_trades": 176,
+      "win_rate_pct": 37.8,
+      "profit_factor": 0.88,
+      "net_pnl_usd": -3689.99,
+      "gross_profit_usd": 26909.1,
+      "gross_loss_usd": 30599.08,
+      "total_costs_usd": 4626.39,
+      "max_drawdown_pct": 65.65,
+      "avg_r": -0.032,
+      "sharpe_ratio": -0.41,
+      "avg_hold_minutes": 77.7,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.21,
+        "mean_mae_r": 1.01,
+        "pct_reached_1_0r": 47.0,
+        "pct_reached_1_8r": 26.1
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 43,
+        "capture_rate_pct": 2.07,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 1951,
+          "REJECTED_LOW_DIRECTIONAL_PROBABILITY": 1304,
+          "REJECTED_SIDEWAYS_REGIME": 748,
+          "REJECTED_INSUFFICIENT_REMAINING_MOVE": 36,
+          "MISSED_OTHER": 30,
+          "REJECTED_HIGH_NEUTRAL_PROBABILITY": 6,
+          "REJECTED_EXCESSIVE_SPREAD": 1
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 124,
+          "wins": 56,
+          "pnl": 36.69
+        },
+        "15": {
+          "trades": 85,
+          "wins": 30,
+          "pnl": -1756.46
+        },
+        "30": {
+          "trades": 74,
+          "wins": 21,
+          "pnl": -1970.21
+        },
+        "45": {
+          "trades": 0,
+          "wins": 0,
+          "pnl": 0.0
+        }
+      },
+      "regime_breakdown": {
+        "LOW_VOLATILITY": {
+          "trades": 84,
+          "wins": 29,
+          "pnl": -2342.01
+        },
+        "TRENDING_BEARISH": {
+          "trades": 102,
+          "wins": 42,
+          "pnl": -1039.07
+        },
+        "TRENDING_BULLISH": {
+          "trades": 77,
+          "wins": 27,
+          "pnl": -740.16
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 20,
+          "wins": 9,
+          "pnl": 431.26
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3899,
+        "balanced_accuracy": 0.3841,
+        "macro_f1": 0.3772,
+        "log_loss": 1.0864,
+        "brier_score": 0.6582,
+        "directional_accuracy": 0.525,
+        "directional_coverage": 0.5188,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.3536,
+        "rmse_usd": 13.3225
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0094,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 236,
+                "mean_pred": 0.2348,
+                "observed_freq": 0.3008
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3242,
+                "mean_pred": 0.3144,
+                "observed_freq": 0.3168
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 662,
+                "mean_pred": 0.402,
+                "observed_freq": 0.426
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.52,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0136,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 517,
+                "mean_pred": 0.2249,
+                "observed_freq": 0.2456
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2183,
+                "mean_pred": 0.3163,
+                "observed_freq": 0.3298
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1360,
+                "mean_pred": 0.4224,
+                "observed_freq": 0.4324
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 82,
+                "mean_pred": 0.5189,
+                "observed_freq": 0.4878
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0222,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 138,
+                "mean_pred": 0.2364,
+                "observed_freq": 0.2101
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3229,
+                "mean_pred": 0.3187,
+                "observed_freq": 0.3026
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 765,
+                "mean_pred": 0.4045,
+                "observed_freq": 0.3582
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 10,
+                "mean_pred": 0.5153,
+                "observed_freq": 0.6
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2834,
+          "p50": 0.3434,
+          "p75": 0.3982,
+          "p90": 0.4483,
+          "pct_ge_55": 0.12
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0311,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 929,
+              "mean_pred": 0.5098,
+              "observed_acc": 0.4844
+            },
+            {
+              "bin": "52-54%",
+              "count": 724,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5276
+            },
+            {
+              "bin": "54-56%",
+              "count": 519,
+              "mean_pred": 0.5491,
+              "observed_acc": 0.4721
+            },
+            {
+              "bin": "56-57%",
+              "count": 273,
+              "mean_pred": 0.5688,
+              "observed_acc": 0.5348
+            },
+            {
+              "bin": "57-100%",
+              "count": 222,
+              "mean_pred": 0.6023,
+              "observed_acc": 0.5631
+            }
+          ]
+        }
+      }
+    },
+    "E_Plus_H4_Features": {
+      "days": 180,
+      "include_h4_features": true,
+      "breakeven_at_1r": false,
+      "total_trades": 181,
+      "winning_trades": 67,
+      "losing_trades": 114,
+      "win_rate_pct": 37.0,
+      "profit_factor": 0.91,
+      "net_pnl_usd": -2059.21,
+      "gross_profit_usd": 20447.55,
+      "gross_loss_usd": 22506.79,
+      "total_costs_usd": 3460.5,
+      "max_drawdown_pct": 55.51,
+      "avg_r": -0.021,
+      "sharpe_ratio": -0.22,
+      "avg_hold_minutes": 78.3,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.17,
+        "mean_mae_r": 0.98,
+        "pct_reached_1_0r": 49.2,
+        "pct_reached_1_8r": 24.3
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 22,
+        "capture_rate_pct": 1.06,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 1990,
+          "REJECTED_LOW_DIRECTIONAL_PROBABILITY": 1545,
+          "REJECTED_SIDEWAYS_REGIME": 748,
+          "REJECTED_INSUFFICIENT_REMAINING_MOVE": 47,
+          "MISSED_OTHER": 20,
+          "REJECTED_HIGH_NEUTRAL_PROBABILITY": 6,
+          "REJECTED_EXCESSIVE_SPREAD": 1
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 84,
+          "wins": 31,
+          "pnl": -2616.5
+        },
+        "15": {
+          "trades": 54,
+          "wins": 22,
+          "pnl": 1303.53
+        },
+        "30": {
+          "trades": 43,
+          "wins": 14,
+          "pnl": -746.27
+        },
+        "45": {
+          "trades": 0,
+          "wins": 0,
+          "pnl": 0.0
+        }
+      },
+      "regime_breakdown": {
+        "TRENDING_BEARISH": {
+          "trades": 70,
+          "wins": 31,
+          "pnl": 1207.61
+        },
+        "TRENDING_BULLISH": {
+          "trades": 56,
+          "wins": 14,
+          "pnl": -2975.32
+        },
+        "LOW_VOLATILITY": {
+          "trades": 45,
+          "wins": 17,
+          "pnl": -942.37
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 10,
+          "wins": 5,
+          "pnl": 650.84
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3921,
+        "balanced_accuracy": 0.3864,
+        "macro_f1": 0.3795,
+        "log_loss": 1.0879,
+        "brier_score": 0.6592,
+        "directional_accuracy": 0.5286,
+        "directional_coverage": 0.5191,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.353,
+        "rmse_usd": 13.3221
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0105,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 248,
+                "mean_pred": 0.2329,
+                "observed_freq": 0.2903
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3254,
+                "mean_pred": 0.3141,
+                "observed_freq": 0.3187
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 638,
+                "mean_pred": 0.402,
+                "observed_freq": 0.4248
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.5228,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0121,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 515,
+                "mean_pred": 0.2241,
+                "observed_freq": 0.2544
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2193,
+                "mean_pred": 0.3167,
+                "observed_freq": 0.3279
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1343,
+                "mean_pred": 0.4222,
+                "observed_freq": 0.4281
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 91,
+                "mean_pred": 0.5246,
+                "observed_freq": 0.5495
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0226,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 135,
+                "mean_pred": 0.235,
+                "observed_freq": 0.2296
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3248,
+                "mean_pred": 0.32,
+                "observed_freq": 0.3039
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 751,
+                "mean_pred": 0.4057,
+                "observed_freq": 0.3515
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 8,
+                "mean_pred": 0.5162,
+                "observed_freq": 0.5
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2849,
+          "p50": 0.3439,
+          "p75": 0.3978,
+          "p90": 0.448,
+          "pct_ge_55": 0.22
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0297,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 942,
+              "mean_pred": 0.5095,
+              "observed_acc": 0.518
+            },
+            {
+              "bin": "52-54%",
+              "count": 761,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5112
+            },
+            {
+              "bin": "54-56%",
+              "count": 477,
+              "mean_pred": 0.549,
+              "observed_acc": 0.5031
+            },
+            {
+              "bin": "56-57%",
+              "count": 285,
+              "mean_pred": 0.569,
+              "observed_acc": 0.4842
+            },
+            {
+              "bin": "57-100%",
+              "count": 202,
+              "mean_pred": 0.6046,
+              "observed_acc": 0.5495
+            }
+          ]
+        }
+      }
+    },
+    "F_Plus_SkipLowVol": {
+      "days": 180,
+      "include_h4_features": true,
+      "breakeven_at_1r": false,
+      "total_trades": 136,
+      "winning_trades": 50,
+      "losing_trades": 86,
+      "win_rate_pct": 36.8,
+      "profit_factor": 0.91,
+      "net_pnl_usd": -1663.32,
+      "gross_profit_usd": 16222.09,
+      "gross_loss_usd": 17885.44,
+      "total_costs_usd": 2614.51,
+      "max_drawdown_pct": 46.35,
+      "avg_r": -0.023,
+      "sharpe_ratio": -0.24,
+      "avg_hold_minutes": 79.7,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.11,
+        "mean_mae_r": 0.91,
+        "pct_reached_1_0r": 47.8,
+        "pct_reached_1_8r": 24.3
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 17,
+        "capture_rate_pct": 0.82,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 1990,
+          "REJECTED_LOW_DIRECTIONAL_PROBABILITY": 1545,
+          "REJECTED_SIDEWAYS_REGIME": 1108,
+          "REJECTED_INSUFFICIENT_REMAINING_MOVE": 47,
+          "MISSED_OTHER": 14,
+          "REJECTED_HIGH_NEUTRAL_PROBABILITY": 6,
+          "REJECTED_EXCESSIVE_SPREAD": 1
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 66,
+          "wins": 27,
+          "pnl": -633.82
+        },
+        "15": {
+          "trades": 35,
+          "wins": 14,
+          "pnl": 1444.12
+        },
+        "30": {
+          "trades": 35,
+          "wins": 9,
+          "pnl": -2473.65
+        },
+        "45": {
+          "trades": 0,
+          "wins": 0,
+          "pnl": 0.0
+        }
+      },
+      "regime_breakdown": {
+        "TRENDING_BEARISH": {
+          "trades": 70,
+          "wins": 31,
+          "pnl": 1211.03
+        },
+        "TRENDING_BULLISH": {
+          "trades": 56,
+          "wins": 14,
+          "pnl": -3559.52
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 10,
+          "wins": 5,
+          "pnl": 685.14
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3921,
+        "balanced_accuracy": 0.3864,
+        "macro_f1": 0.3795,
+        "log_loss": 1.0879,
+        "brier_score": 0.6592,
+        "directional_accuracy": 0.5286,
+        "directional_coverage": 0.5191,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.353,
+        "rmse_usd": 13.3221
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0105,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 248,
+                "mean_pred": 0.2329,
+                "observed_freq": 0.2903
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3254,
+                "mean_pred": 0.3141,
+                "observed_freq": 0.3187
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 638,
+                "mean_pred": 0.402,
+                "observed_freq": 0.4248
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.5228,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0121,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 515,
+                "mean_pred": 0.2241,
+                "observed_freq": 0.2544
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2193,
+                "mean_pred": 0.3167,
+                "observed_freq": 0.3279
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1343,
+                "mean_pred": 0.4222,
+                "observed_freq": 0.4281
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 91,
+                "mean_pred": 0.5246,
+                "observed_freq": 0.5495
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0226,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 135,
+                "mean_pred": 0.235,
+                "observed_freq": 0.2296
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3248,
+                "mean_pred": 0.32,
+                "observed_freq": 0.3039
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 751,
+                "mean_pred": 0.4057,
+                "observed_freq": 0.3515
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 8,
+                "mean_pred": 0.5162,
+                "observed_freq": 0.5
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2849,
+          "p50": 0.3439,
+          "p75": 0.3978,
+          "p90": 0.448,
+          "pct_ge_55": 0.22
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0297,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 942,
+              "mean_pred": 0.5095,
+              "observed_acc": 0.518
+            },
+            {
+              "bin": "52-54%",
+              "count": 761,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5112
+            },
+            {
+              "bin": "54-56%",
+              "count": 477,
+              "mean_pred": 0.549,
+              "observed_acc": 0.5031
+            },
+            {
+              "bin": "56-57%",
+              "count": 285,
+              "mean_pred": 0.569,
+              "observed_acc": 0.4842
+            },
+            {
+              "bin": "57-100%",
+              "count": 202,
+              "mean_pred": 0.6046,
+              "observed_acc": 0.5495
+            }
+          ]
+        }
+      }
+    },
+    "G_Continuous_EV_Score": {
+      "days": 180,
+      "include_h4_features": true,
+      "breakeven_at_1r": false,
+      "total_trades": 298,
+      "winning_trades": 116,
+      "losing_trades": 182,
+      "win_rate_pct": 38.9,
+      "profit_factor": 0.96,
+      "net_pnl_usd": -2207.6,
+      "gross_profit_usd": 48631.03,
+      "gross_loss_usd": 50838.63,
+      "total_costs_usd": 7744.17,
+      "max_drawdown_pct": 61.51,
+      "avg_r": -0.004,
+      "sharpe_ratio": -0.05,
+      "avg_hold_minutes": 78.8,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.22,
+        "mean_mae_r": 0.97,
+        "pct_reached_1_0r": 47.0,
+        "pct_reached_1_8r": 26.2
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 38,
+        "capture_rate_pct": 1.83,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 1708,
+          "REJECTED_SIDEWAYS_REGIME": 1108,
+          "REJECTED_LOW_EXPECTED_VALUE": 321,
+          "REJECTED_INSUFFICIENT_REMAINING_MOVE": 47,
+          "MISSED_OTHER": 27,
+          "REJECTED_HIGH_NEUTRAL_PROBABILITY": 6,
+          "REJECTED_EXCESSIVE_SPREAD": 1
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 110,
+          "wins": 51,
+          "pnl": 2920.01
+        },
+        "15": {
+          "trades": 97,
+          "wins": 35,
+          "pnl": -3754.99
+        },
+        "30": {
+          "trades": 91,
+          "wins": 30,
+          "pnl": -1372.62
+        },
+        "45": {
+          "trades": 0,
+          "wins": 0,
+          "pnl": 0.0
+        }
+      },
+      "regime_breakdown": {
+        "TRENDING_BEARISH": {
+          "trades": 142,
+          "wins": 58,
+          "pnl": -1035.27
+        },
+        "TRENDING_BULLISH": {
+          "trades": 128,
+          "wins": 46,
+          "pnl": -278.41
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 28,
+          "wins": 12,
+          "pnl": -893.92
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3921,
+        "balanced_accuracy": 0.3864,
+        "macro_f1": 0.3795,
+        "log_loss": 1.0879,
+        "brier_score": 0.6592,
+        "directional_accuracy": 0.5286,
+        "directional_coverage": 0.5191,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.353,
+        "rmse_usd": 13.3221
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0105,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 248,
+                "mean_pred": 0.2329,
+                "observed_freq": 0.2903
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3254,
+                "mean_pred": 0.3141,
+                "observed_freq": 0.3187
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 638,
+                "mean_pred": 0.402,
+                "observed_freq": 0.4248
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.5228,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0121,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 515,
+                "mean_pred": 0.2241,
+                "observed_freq": 0.2544
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2193,
+                "mean_pred": 0.3167,
+                "observed_freq": 0.3279
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1343,
+                "mean_pred": 0.4222,
+                "observed_freq": 0.4281
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 91,
+                "mean_pred": 0.5246,
+                "observed_freq": 0.5495
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0226,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 135,
+                "mean_pred": 0.235,
+                "observed_freq": 0.2296
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3248,
+                "mean_pred": 0.32,
+                "observed_freq": 0.3039
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 751,
+                "mean_pred": 0.4057,
+                "observed_freq": 0.3515
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 8,
+                "mean_pred": 0.5162,
+                "observed_freq": 0.5
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2849,
+          "p50": 0.3439,
+          "p75": 0.3978,
+          "p90": 0.448,
+          "pct_ge_55": 0.22
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0297,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 942,
+              "mean_pred": 0.5095,
+              "observed_acc": 0.518
+            },
+            {
+              "bin": "52-54%",
+              "count": 761,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5112
+            },
+            {
+              "bin": "54-56%",
+              "count": 477,
+              "mean_pred": 0.549,
+              "observed_acc": 0.5031
+            },
+            {
+              "bin": "56-57%",
+              "count": 285,
+              "mean_pred": 0.569,
+              "observed_acc": 0.4842
+            },
+            {
+              "bin": "57-100%",
+              "count": 202,
+              "mean_pred": 0.6046,
+              "observed_acc": 0.5495
+            }
+          ]
+        }
+      }
+    },
+    "E_With_Breakeven_1R": {
+      "days": 180,
+      "include_h4_features": true,
+      "breakeven_at_1r": true,
+      "total_trades": 184,
+      "winning_trades": 55,
+      "losing_trades": 129,
+      "win_rate_pct": 29.9,
+      "profit_factor": 0.92,
+      "net_pnl_usd": -1703.75,
+      "gross_profit_usd": 19654.49,
+      "gross_loss_usd": 21358.24,
+      "total_costs_usd": 4121.12,
+      "max_drawdown_pct": 44.81,
+      "avg_r": -0.015,
+      "sharpe_ratio": -0.2,
+      "avg_hold_minutes": 72.0,
+      "mae_mfe_summary": {
+        "mean_mfe_r": 1.11,
+        "mean_mae_r": 0.92,
+        "pct_reached_1_0r": 50.0,
+        "pct_reached_1_8r": 21.7
+      },
+      "opportunity_audit": {
+        "qualifying_opportunities": 2081,
+        "captured_on_hour_open": 22,
+        "capture_rate_pct": 1.06,
+        "rejection_attribution": {
+          "REJECTED_NO_M15_TRIGGER": 1990,
+          "REJECTED_LOW_DIRECTIONAL_PROBABILITY": 1545,
+          "REJECTED_SIDEWAYS_REGIME": 748,
+          "REJECTED_INSUFFICIENT_REMAINING_MOVE": 47,
+          "MISSED_OTHER": 20,
+          "REJECTED_HIGH_NEUTRAL_PROBABILITY": 6,
+          "REJECTED_EXCESSIVE_SPREAD": 1
+        }
+      },
+      "entry_minute_breakdown": {
+        "0": {
+          "trades": 85,
+          "wins": 37,
+          "pnl": -2761.48
+        },
+        "15": {
+          "trades": 55,
+          "wins": 24,
+          "pnl": 1137.93
+        },
+        "30": {
+          "trades": 44,
+          "wins": 15,
+          "pnl": -80.2
+        },
+        "45": {
+          "trades": 0,
+          "wins": 0,
+          "pnl": 0.0
+        }
+      },
+      "regime_breakdown": {
+        "TRENDING_BEARISH": {
+          "trades": 70,
+          "wins": 34,
+          "pnl": 1300.01
+        },
+        "TRENDING_BULLISH": {
+          "trades": 56,
+          "wins": 16,
+          "pnl": -2813.86
+        },
+        "LOW_VOLATILITY": {
+          "trades": 48,
+          "wins": 21,
+          "pnl": -860.73
+        },
+        "HIGH_VOLATILITY": {
+          "trades": 10,
+          "wins": 5,
+          "pnl": 670.83
+        }
+      },
+      "ml_oos": {
+        "n_samples": 4142,
+        "accuracy": 0.3921,
+        "balanced_accuracy": 0.3864,
+        "macro_f1": 0.3795,
+        "log_loss": 1.0879,
+        "brier_score": 0.6592,
+        "directional_accuracy": 0.5286,
+        "directional_coverage": 0.5191,
+        "high_conf_dir_accuracy": null,
+        "high_conf_coverage": 0.0,
+        "mae_usd": 9.353,
+        "rmse_usd": 13.3221
+      },
+      "calibration": {
+        "n_samples": 4142,
+        "classes": {
+          "p_down": {
+            "ece": 0.0105,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 248,
+                "mean_pred": 0.2329,
+                "observed_freq": 0.2903
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3254,
+                "mean_pred": 0.3141,
+                "observed_freq": 0.3187
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 638,
+                "mean_pred": 0.402,
+                "observed_freq": 0.4248
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 2,
+                "mean_pred": 0.5228,
+                "observed_freq": 0.5
+              }
+            ]
+          },
+          "p_neutral": {
+            "ece": 0.0121,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 515,
+                "mean_pred": 0.2241,
+                "observed_freq": 0.2544
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 2193,
+                "mean_pred": 0.3167,
+                "observed_freq": 0.3279
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 1343,
+                "mean_pred": 0.4222,
+                "observed_freq": 0.4281
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 91,
+                "mean_pred": 0.5246,
+                "observed_freq": 0.5495
+              }
+            ]
+          },
+          "p_up": {
+            "ece": 0.0226,
+            "buckets": [
+              {
+                "bin": "0.12-0.25",
+                "count": 135,
+                "mean_pred": 0.235,
+                "observed_freq": 0.2296
+              },
+              {
+                "bin": "0.25-0.38",
+                "count": 3248,
+                "mean_pred": 0.32,
+                "observed_freq": 0.3039
+              },
+              {
+                "bin": "0.38-0.50",
+                "count": 751,
+                "mean_pred": 0.4057,
+                "observed_freq": 0.3515
+              },
+              {
+                "bin": "0.50-0.62",
+                "count": 8,
+                "mean_pred": 0.5162,
+                "observed_freq": 0.5
+              }
+            ]
+          }
+        },
+        "p_neutral_quantiles": {
+          "p25": 0.2849,
+          "p50": 0.3439,
+          "p75": 0.3978,
+          "p90": 0.448,
+          "pct_ge_55": 0.22
+        },
+        "conditional_dir": {
+          "n_non_neutral": 2667,
+          "ece": 0.0297,
+          "buckets": [
+            {
+              "bin": "50-52%",
+              "count": 942,
+              "mean_pred": 0.5095,
+              "observed_acc": 0.518
+            },
+            {
+              "bin": "52-54%",
+              "count": 761,
+              "mean_pred": 0.5296,
+              "observed_acc": 0.5112
+            },
+            {
+              "bin": "54-56%",
+              "count": 477,
+              "mean_pred": 0.549,
+              "observed_acc": 0.5031
+            },
+            {
+              "bin": "56-57%",
+              "count": 285,
+              "mean_pred": 0.569,
+              "observed_acc": 0.4842
+            },
+            {
+              "bin": "57-100%",
+              "count": 202,
+              "mean_pred": 0.6046,
+              "observed_acc": 0.5495
+            }
+          ]
+        }
+      }
+    }
+  }
+}
