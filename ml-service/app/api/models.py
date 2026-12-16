@@ -133,21 +133,23 @@ def _infer_single_horizon(
                 if tc.get("triggered"):
                     atr_15_safe = max(atr_14, 1.5)
                     sl_anc = float(tc["sl_anchor_price"])
-                    max_tp_usd = float(settings.MAX_TARGET_DISTANCE_USD)
-                    max_sl_usd = min(1.5 * atr_15_safe, round(max_tp_usd / 1.5, 2))
+                    max_tp_usd = float(settings.MAX_TARGET_DISTANCE_USD) if settings.MAX_TARGET_DISTANCE_USD is not None else None
+                    max_sl_usd = min(1.5 * atr_15_safe, round(max_tp_usd / 1.5, 2)) if max_tp_usd is not None else (1.5 * atr_15_safe)
                     sl_dist = max(min(abs(ref_price - sl_anc) + 0.15 * atr_15_safe, max_sl_usd), min(0.7 * atr_15_safe, max_sl_usd))
-                    tp1_dist = min(1.8 * sl_dist, max_tp_usd)
+                    raw_tp_dist = max(1.8 * sl_dist, 1.2 * float(hourly_forecast.get("atr_14") or atr_15_safe * 2.0))
+                    tp1_dist = min(raw_tp_dist, max_tp_usd) if max_tp_usd is not None else round(1.8 * sl_dist, 2)
                     tc_side = "BUY" if trend_dir == "BULLISH" else "SELL"
                     tc_sl = round(ref_price - sl_dist if tc_side == "BUY" else ref_price + sl_dist, 2)
                     tc_tp1 = round(ref_price + tp1_dist if tc_side == "BUY" else ref_price - tp1_dist, 2)
-                    if abs(tc_tp1 - ref_price) >= settings.MIN_EXPECTED_MOVE_USD:
+                    tc_raw_target = round(ref_price + raw_tp_dist if tc_side == "BUY" else ref_price - raw_tp_dist, 2)
+                    if raw_tp_dist >= settings.MIN_EXPECTED_MOVE_USD:
                         tc_tp2 = round(ref_price + 2.5 * sl_dist if tc_side == "BUY" else ref_price - 2.5 * sl_dist, 2)
                         tc_tp3 = round(ref_price + 3.2 * sl_dist if tc_side == "BUY" else ref_price - 3.2 * sl_dist, 2)
                         out["decision"] = tc_side
                         out["direction"] = trend_dir
-                        out["predicted_close"] = tc_tp1
-                        out["expected_move_usd"] = round(tc_tp1 - ref_price, 2)
-                        out["expected_move_pct"] = round(((tc_tp1 - ref_price) / max(ref_price, 1.0)) * 100.0, 4)
+                        out["predicted_close"] = tc_raw_target
+                        out["expected_move_usd"] = round(tc_raw_target - ref_price, 2)
+                        out["expected_move_pct"] = round(((tc_raw_target - ref_price) / max(ref_price, 1.0)) * 100.0, 4)
                         out["tier"] = "MODERATE"
                         out["rejection_codes"] = []
                         out["confluence"]["state"] = "TREND_CONTINUATION_4H_15M"
@@ -176,6 +178,54 @@ def _infer_single_horizon(
                                 "4H/15m trend breaks or 2-hour time-stop reached",
                             ],
                         }
+
+        # Global execution safety guards (validated on 180d & 30d zero-lookahead):
+        # 1) Skip late-NY low-liquidity drift & rollover halt (20:00–23:30 UTC)
+        # 2) 15m EMA-9 Anti-Fight Guard: never SELL when Close > EMA-9; never BUY when Close < EMA-9
+        if out.get("decision") in ("BUY", "SELL"):
+            bar_ts = df.index[-1]
+            in_late_ny = bool(
+                settings.SKIP_LATE_NY_UTC
+                and bar_ts.hour >= 20
+                and (bar_ts.hour < 23 or (bar_ts.hour == 23 and bar_ts.minute < 30))
+            )
+            ema9_latest = float(ind["ema_9"].iloc[-1]) if "ema_9" in ind and ind["ema_9"].notna().iloc[-1] else None
+            fighting_ema9 = bool(
+                settings.ENFORCE_15M_EMA9_ANTI_FIGHT
+                and ema9_latest is not None
+                and (
+                    (out["decision"] == "SELL" and ref_price > ema9_latest)
+                    or (out["decision"] == "BUY" and ref_price < ema9_latest)
+                )
+            )
+            if in_late_ny:
+                out["decision"] = "NO_TRADE"
+                out["tier"] = "NONE"
+                out["trade_setup"] = None
+                out.setdefault("rejection_codes", []).append("REJECTED_LATE_NY_SESSION")
+                out.setdefault("gates", []).append({
+                    "name": "session_not_late_ny",
+                    "code": "REJECTED_LATE_NY_SESSION",
+                    "passed": False,
+                    "value": f"{bar_ts.hour:02d}:{bar_ts.minute:02d} UTC",
+                    "threshold": "Outside 20:00–23:30 UTC",
+                    "reason": "Skipping late-NY low-liquidity drift / rollover window (20:00–23:30 UTC).",
+                })
+                out["confluence"]["macro_trend_notice"] = "Skipped: Late-NY dead session / rollover window (20:00–23:30 UTC)."
+            elif fighting_ema9:
+                out["decision"] = "NO_TRADE"
+                out["tier"] = "NONE"
+                out["trade_setup"] = None
+                out.setdefault("rejection_codes", []).append("REJECTED_FIGHTING_15M_EMA9")
+                out.setdefault("gates", []).append({
+                    "name": "anti_fight_15m_ema9",
+                    "code": "REJECTED_FIGHTING_15M_EMA9",
+                    "passed": False,
+                    "value": round(ref_price, 2),
+                    "threshold": round(float(ema9_latest), 2),
+                    "reason": f"Blocked counter-momentum trade fighting 15m EMA-9 (${ema9_latest:.2f}).",
+                })
+                out["confluence"]["macro_trend_notice"] = f"Blocked: Fighting live 15m EMA-9 (${ema9_latest:.2f})."
 
         out["per_model"] = hourly_forecast.get("per_model", {})
         out["ensemble_version"] = str(hourly_forecast.get("ensemble_version") or "unknown")

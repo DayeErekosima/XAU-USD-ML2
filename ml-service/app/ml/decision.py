@@ -428,12 +428,9 @@ def build_two_stage_decision(
     atr_1h_safe = max(atr_1h, atr_15_safe * 1.8, 4.0)
     h1_ref = float(h1_reference_price) if h1_reference_price is not None else float(reference_price)
     sgn = 1.0 if raw_bias == "BULLISH" else -1.0
-    raw_target = h1_ref + sgn * max(abs(hourly_expected_move_usd), 1.2 * atr_1h_safe)
-    if max_target_distance_usd is not None:
-        raw_delta = raw_target - reference_price
-        if abs(raw_delta) > max_target_distance_usd:
-            raw_target = reference_price + (1.0 if raw_delta >= 0 else -1.0) * max_target_distance_usd
-    original_target = round(raw_target, 2)
+    # Keep the model's true uncapped 1H forecast for `original_target` (purple Target dot),
+    # while capping ONLY the order's actual Take-Profit (`cand_tp1`) at `max_target_distance_usd` ($10).
+    original_target = round(h1_ref + sgn * max(abs(hourly_expected_move_usd), 1.2 * atr_1h_safe), 2)
     distance_travelled_usd = round(sgn * (reference_price - h1_ref), 2)
     remaining_move_usd = round(sgn * (original_target - reference_price), 2)
     elapsed_bars = (m15_bar_minute // 15) if m15_bar_minute is not None else 0

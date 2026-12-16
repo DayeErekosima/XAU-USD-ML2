@@ -222,6 +222,7 @@ export class OandaDemoTrader {
   private riskPct = 3.0;
   private readonly maxDailyLossPct = 6.0;
   private readonly maxOpenTrades = 2;
+  private readonly maxPositionUnits = 10;
   private readonly maxHoldMinutes = MAX_HOLD_MINUTES_PARITY;
   private dayKey: string | null = null;
   private dayStartNav: number | null = null;
@@ -777,7 +778,8 @@ export class OandaDemoTrader {
       });
       return { executed: false, status: "SKIPPED", reason: sizing.reason };
     }
-    const absUnits = sizing.units;
+    const scaledCap = Math.max(1, Math.round(this.maxPositionUnits * riskMult));
+    const absUnits = Math.min(sizing.units, scaledCap);
     const signedUnits = pred.decision === "BUY" ? absUnits : -absUnits;
 
     const orderBody = {
