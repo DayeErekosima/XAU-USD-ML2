@@ -221,6 +221,7 @@ export class OandaDemoTrader {
   private enabled = false;
   private riskPct = 3.0;
   private readonly maxDailyLossPct = 6.0;
+  private readonly maxOpenTrades = 2;
   private readonly maxHoldMinutes = MAX_HOLD_MINUTES_PARITY;
   private dayKey: string | null = null;
   private dayStartNav: number | null = null;
@@ -720,9 +721,17 @@ export class OandaDemoTrader {
       }
     }
 
-    // Max 1 open XAU_USD position at a time
-    if (snap.openPosition) {
-      const reason = `Skipped: existing ${snap.openPosition.side} ${snap.openPosition.units} oz XAU_USD position is already open.`;
+    // Max 2 concurrent open XAU_USD trades for demo testing
+    let openGoldTradeCount = snap.openPosition ? 1 : 0;
+    try {
+      const openTradesRes = await this.oandaFetch("/openTrades");
+      const openTrades: any[] = Array.isArray(openTradesRes?.trades) ? openTradesRes.trades : [];
+      openGoldTradeCount = openTrades.filter((t) => t?.instrument === "XAU_USD").length;
+    } catch {
+      // fallback to snap.openPosition count if /openTrades temporarily fails
+    }
+    if (openGoldTradeCount >= this.maxOpenTrades) {
+      const reason = `Skipped: ${openGoldTradeCount} open XAU_USD trades already active (max ${this.maxOpenTrades}).`;
       await this.recordExecution({
         prediction_id: predId,
         direction: pred.decision,
