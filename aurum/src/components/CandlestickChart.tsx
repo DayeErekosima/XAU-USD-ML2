@@ -224,6 +224,7 @@ export const CandlestickChart = forwardRef<
   const markersPluginRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const priceLinesRef = useRef<Map<string, IPriceLine>>(new Map());
   const overlaySeriesRef = useRef<Map<string, ISeriesApi<"Line">>>(new Map());
+  const historyPredSeriesRef = useRef<ISeriesApi<"Line">[]>([]);
 
   const barsMapRef = useRef<Map<number, AggregatedCandle>>(new Map());
   const latestBarTimeSecRef = useRef<number | null>(null);
@@ -846,6 +847,112 @@ export const CandlestickChart = forwardRef<
       );
     }
   }, [forecastOverlay, barCount]);
+
+  // Persist historical model predictions on chart:
+  // Green arrowUp / Red arrowDown at each predicted candle + dashed trajectory ending at predicted_close.
+  useEffect(() => {
+    const chart = chartRef.current;
+    const markersPlugin = markersPluginRef.current;
+    if (!chart || !markersPlugin || barCount === 0) return;
+
+    const clearHistorySeries = () => {
+      for (const s of historyPredSeriesRef.current) {
+        try {
+          chart.removeSeries(s);
+        } catch {
+          // ignore if chart already disposed
+        }
+      }
+      historyPredSeriesRef.current = [];
+    };
+
+    if (timeframe !== "15min" && timeframe !== "1h") {
+      clearHistorySeries();
+      markersPlugin.setMarkers([]);
+      return;
+    }
+
+    let cancelled = false;
+    const url = `${baseUrl}/api/predictions/history?horizon=15min&limit=50`;
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: any) => {
+        if (cancelled || !chartRef.current || !markersPluginRef.current) return;
+        clearHistorySeries();
+        const rows: any[] = Array.isArray(json?.data?.predictions)
+          ? json.data.predictions
+          : Array.isArray(json?.data)
+            ? json.data
+            : [];
+
+        const directional = rows
+          .filter(
+            (p) =>
+              p &&
+              (p.direction === "BULLISH" || p.direction === "BEARISH") &&
+              typeof p.reference_candle_ts === "string" &&
+              typeof p.reference_price === "number" &&
+              typeof p.predicted_close === "number"
+          )
+          .sort(
+            (a, b) =>
+              Date.parse(a.reference_candle_ts) - Date.parse(b.reference_candle_ts)
+          );
+
+        const markers: SeriesMarker<Time>[] = [];
+        const seenTime = new Set<number>();
+        for (const p of directional) {
+          const tSec = Number(isoToUtcSeconds(p.reference_candle_ts));
+          if (!Number.isFinite(tSec) || seenTime.has(tSec)) continue;
+          seenTime.add(tSec);
+          const isUp = p.direction === "BULLISH";
+          const isTrade = p.decision === "BUY" || p.decision === "SELL";
+          markers.push({
+            time: tSec as UTCTimestamp,
+            position: isUp ? "belowBar" : "aboveBar",
+            color: isUp ? "#10B981" : "#F43F5E",
+            shape: isUp ? "arrowUp" : "arrowDown",
+            size: 0.5,
+            text: isTrade ? `${p.decision} ${Number(p.predicted_close).toFixed(0)}` : "",
+          });
+        }
+        markersPluginRef.current.setMarkers(markers);
+
+        // Draw start -> predicted endpoint dashed segments for the most recent 12 directional predictions
+        const recent = directional.slice(-12);
+        for (const p of recent) {
+          const tStart = Number(isoToUtcSeconds(p.reference_candle_ts));
+          const tEndRaw = p.target_candle_ts
+            ? Number(isoToUtcSeconds(p.target_candle_ts))
+            : tStart + 3600;
+          const tEnd = tEndRaw > tStart ? tEndRaw : tStart + 3600;
+          if (!Number.isFinite(tStart) || !Number.isFinite(tEnd)) continue;
+          const isUp = p.direction === "BULLISH";
+          const color = isUp ? "rgba(16, 185, 129, 0.75)" : "rgba(244, 63, 94, 0.75)";
+          const seg = chartRef.current.addSeries(LineSeries, {
+            color,
+            lineWidth: p.decision === "BUY" || p.decision === "SELL" ? 2 : 1,
+            lineStyle: LineStyle.Dashed,
+            priceLineVisible: false,
+            lastValueVisible: false,
+            crosshairMarkerVisible: false,
+          });
+          seg.setData([
+            { time: tStart as UTCTimestamp, value: Number(p.reference_price) },
+            { time: tEnd as UTCTimestamp, value: Number(p.predicted_close) },
+          ]);
+          historyPredSeriesRef.current.push(seg);
+        }
+      })
+      .catch(() => {
+        // non-blocking overlay
+      });
+
+    return () => {
+      cancelled = true;
+      clearHistorySeries();
+    };
+  }, [baseUrl, timeframe, barCount, closedCandleSeq]);
 
   // Focus chart if requested (e.g. clicking a pattern on Technical Analysis)
   useEffect(() => {

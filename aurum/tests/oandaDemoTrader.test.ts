@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculatePracticePositionUnits,
+  evaluatePartialTpAndBreakeven,
   MAX_HOLD_MINUTES_PARITY,
 } from "../server/execution/oandaDemoTrader.ts";
 
@@ -81,5 +82,46 @@ describe("Phase 1 — OANDA Practice Position Sizing (Step 1.2) & Exit Parity (S
 
   it("enforces 120-minute time-stop parity matching backtest max_hold_bars_15m = 8", () => {
     expect(MAX_HOLD_MINUTES_PARITY).toBe(120);
+  });
+
+  it("triggers 50% partial close & moves SL to breakeven when SHORT reaches +1.0R", () => {
+    const res = evaluatePartialTpAndBreakeven({
+      side: "SHORT",
+      entryPrice: 3617.42,
+      currentStopLoss: 3633.89, // 1R = $16.47
+      currentAbsUnits: 120,
+      liveBid: 3600.50,
+      liveAsk: 3600.80, // +16.62 favorable >= 16.47 -> +1.01R
+    });
+    expect(res.shouldTrigger).toBe(true);
+    expect(res.closeUnits).toBe(60);
+    expect(res.newStopLossPrice).toBe(3617.42);
+    expect(res.currentR).toBeGreaterThanOrEqual(1.0);
+  });
+
+  it("does not trigger partial close before +1.0R", () => {
+    const res = evaluatePartialTpAndBreakeven({
+      side: "LONG",
+      entryPrice: 3600.0,
+      currentStopLoss: 3590.0, // 1R = $10
+      currentAbsUnits: 100,
+      liveBid: 3607.5, // +0.75R
+      liveAsk: 3607.8,
+    });
+    expect(res.shouldTrigger).toBe(false);
+    expect(res.closeUnits).toBe(0);
+  });
+
+  it("is restart-safe and never double-closes if SL is already at breakeven", () => {
+    const res = evaluatePartialTpAndBreakeven({
+      side: "SHORT",
+      entryPrice: 3617.42,
+      currentStopLoss: 3617.42, // Already moved to BE
+      currentAbsUnits: 60,
+      liveBid: 3595.0,
+      liveAsk: 3595.3,
+    });
+    expect(res.shouldTrigger).toBe(false);
+    expect(res.reason).toContain("already at or beyond breakeven");
   });
 });

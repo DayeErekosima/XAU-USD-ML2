@@ -188,7 +188,10 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
 
   const wsServer = new GatewayWebSocketServer(cfg, ingestionService, log);
   ingestionService.setEventHook({
-    onPriceUpdate: (payload) => wsServer.broadcastPrice(payload),
+    onPriceUpdate: (payload) => {
+      wsServer.broadcastPrice(payload);
+      void demoTrader.manageOpenTradesPartialTpAndBreakeven(payload.bid, payload.ask);
+    },
     onCandleClosed: (timeframe, candle) => {
       wsServer.broadcastCandleClosed(timeframe, candle);
       if (timeframe === "15min") {
@@ -206,7 +209,10 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
     cfg,
     ingestionService,
     log,
-    (livePayload) => wsServer.broadcastPrice(livePayload)
+    (livePayload) => {
+      wsServer.broadcastPrice(livePayload);
+      void demoTrader.manageOpenTradesPartialTpAndBreakeven(livePayload.bid, livePayload.ask);
+    }
   );
 
   // Unknown /api/* routes always return a structured JSON envelope

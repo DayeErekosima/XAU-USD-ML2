@@ -96,6 +96,7 @@ def _infer_single_horizon(
             in_event_risk_window=bool(event_risk["in_risk_window"]),
             event_risk_state=event_risk,
             min_hourly_directional_prob=settings.MIN_HOURLY_DIRECTIONAL_PROB,
+            min_expected_move_usd=settings.MIN_EXPECTED_MOVE_USD,
             h1_reference_price=float(hourly_forecast.get("reference_price") or ref_price),
             m15_bar_minute=int(df.index[-1].minute),
             live_spread_usd=live_spread,
@@ -135,38 +136,42 @@ def _infer_single_horizon(
                     tc_side = "BUY" if trend_dir == "BULLISH" else "SELL"
                     tc_sl = round(ref_price - sl_dist if tc_side == "BUY" else ref_price + sl_dist, 2)
                     tc_tp1 = round(ref_price + 1.8 * sl_dist if tc_side == "BUY" else ref_price - 1.8 * sl_dist, 2)
-                    tc_tp2 = round(ref_price + 2.5 * sl_dist if tc_side == "BUY" else ref_price - 2.5 * sl_dist, 2)
-                    tc_tp3 = round(ref_price + 3.2 * sl_dist if tc_side == "BUY" else ref_price - 3.2 * sl_dist, 2)
-                    out["decision"] = tc_side
-                    out["direction"] = trend_dir
-                    out["tier"] = "MODERATE"
-                    out["rejection_codes"] = []
-                    out["confluence"]["state"] = "TREND_CONTINUATION_4H_15M"
-                    out["confluence"]["macro_trend_notice"] = (
-                        f"Trend-Continuation: 4H & 15m {trend_dir} → 15m EMA-9 Pullback (0.5× size)"
-                    )
-                    out["trade_setup"] = {
-                        "direction": tc_side,
-                        "entry_type": "MARKET",
-                        "entry_price": round(ref_price, 2),
-                        "stop_loss": tc_sl,
-                        "sl_distance_usd": round(sl_dist, 2),
-                        "structure_basis": f"{tc['primary_trigger']} · {tc['sl_anchor_label']}",
-                        "take_profit_1": tc_tp1,
-                        "take_profit_2": tc_tp2,
-                        "take_profit_3": tc_tp3,
-                        "risk_reward_tp1": 1.8,
-                        "risk_reward_tp2": 2.5,
-                        "net_rr_tp1": 1.7,
-                        "risk_multiplier": 0.5,
-                        "mtf_tier": "TREND_CONTINUATION",
-                        "trigger_key": "TREND_CONT_EMA9_PULLBACK",
-                        "trigger_label": tc["primary_trigger"],
-                        "invalidation": [
-                            f"15m structure breaks beyond ${tc_sl:.2f} ({tc['sl_anchor_label']})",
-                            "4H/15m trend breaks or 2-hour time-stop reached",
-                        ],
-                    }
+                    if abs(tc_tp1 - ref_price) >= settings.MIN_EXPECTED_MOVE_USD:
+                        tc_tp2 = round(ref_price + 2.5 * sl_dist if tc_side == "BUY" else ref_price - 2.5 * sl_dist, 2)
+                        tc_tp3 = round(ref_price + 3.2 * sl_dist if tc_side == "BUY" else ref_price - 3.2 * sl_dist, 2)
+                        out["decision"] = tc_side
+                        out["direction"] = trend_dir
+                        out["predicted_close"] = tc_tp1
+                        out["expected_move_usd"] = round(tc_tp1 - ref_price, 2)
+                        out["expected_move_pct"] = round(((tc_tp1 - ref_price) / max(ref_price, 1.0)) * 100.0, 4)
+                        out["tier"] = "MODERATE"
+                        out["rejection_codes"] = []
+                        out["confluence"]["state"] = "TREND_CONTINUATION_4H_15M"
+                        out["confluence"]["macro_trend_notice"] = (
+                            f"Trend-Continuation: 4H & 15m {trend_dir} → 15m EMA-9 Pullback (0.5× size)"
+                        )
+                        out["trade_setup"] = {
+                            "direction": tc_side,
+                            "entry_type": "MARKET",
+                            "entry_price": round(ref_price, 2),
+                            "stop_loss": tc_sl,
+                            "sl_distance_usd": round(sl_dist, 2),
+                            "structure_basis": f"{tc['primary_trigger']} · {tc['sl_anchor_label']}",
+                            "take_profit_1": tc_tp1,
+                            "take_profit_2": tc_tp2,
+                            "take_profit_3": tc_tp3,
+                            "risk_reward_tp1": 1.8,
+                            "risk_reward_tp2": 2.5,
+                            "net_rr_tp1": 1.7,
+                            "risk_multiplier": 0.5,
+                            "mtf_tier": "TREND_CONTINUATION",
+                            "trigger_key": "TREND_CONT_EMA9_PULLBACK",
+                            "trigger_label": tc["primary_trigger"],
+                            "invalidation": [
+                                f"15m structure breaks beyond ${tc_sl:.2f} ({tc['sl_anchor_label']})",
+                                "4H/15m trend breaks or 2-hour time-stop reached",
+                            ],
+                        }
 
         out["per_model"] = hourly_forecast.get("per_model", {})
         out["ensemble_version"] = str(hourly_forecast.get("ensemble_version") or "unknown")

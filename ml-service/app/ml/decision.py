@@ -320,6 +320,7 @@ def build_two_stage_decision(
     max_neutral_prob: float | None = None,
     entry_expiry_max_minute: int | None = None,
     min_remaining_move_atr_1h: float | None = None,
+    min_expected_move_usd: float | None = None,
     live_spread_usd: float | None = None,
     slippage_usd: float = 0.10,
     max_spread_to_sl_ratio: float | None = None,
@@ -561,6 +562,24 @@ def build_two_stage_decision(
         })
         if not rem_ok:
             rejection_codes.append("REJECTED_INSUFFICIENT_REMAINING_MOVE")
+
+    if min_expected_move_usd is not None:
+        pred_delta = abs(original_target - reference_price)
+        move_ok = pred_delta >= min_expected_move_usd
+        gates.append({
+            "name": "min_expected_move_usd",
+            "code": "REJECTED_INSUFFICIENT_MOVE",
+            "passed": move_ok,
+            "value": round(pred_delta, 2),
+            "threshold": round(min_expected_move_usd, 2),
+            "reason": (
+                f"Predicted move ${pred_delta:.2f} >= ${min_expected_move_usd:.2f} minimum."
+                if move_ok
+                else f"Predicted move ${pred_delta:.2f} < ${min_expected_move_usd:.2f} minimum (not worth trading)."
+            ),
+        })
+        if not move_ok:
+            rejection_codes.append("REJECTED_INSUFFICIENT_MOVE")
 
     if max_spread_to_sl_ratio is not None or max_cost_to_reward_ratio is not None:
         if live_spread_usd is None or spread_to_sl is None or cost_to_reward is None:

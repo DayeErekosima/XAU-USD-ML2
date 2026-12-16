@@ -97,6 +97,74 @@ export function calculatePracticePositionUnits(input: PositionSizingInput): Posi
   };
 }
 
+export interface PartialTpBeEvaluation {
+  shouldTrigger: boolean;
+  closeUnits: number;
+  newStopLossPrice: number | null;
+  currentR: number;
+  reason: string;
+}
+
+/**
+ * Pure, deterministic 50% Partial Take-Profit @ +1.0R + Move SL to Breakeven evaluator.
+ * Restart-safe: if currentStopLoss is already at or better than entryPrice (within $0.15),
+ * it returns shouldTrigger = false so partial close is never executed twice.
+ */
+export function evaluatePartialTpAndBreakeven(input: {
+  side: "LONG" | "SHORT";
+  entryPrice: number;
+  currentStopLoss: number;
+  currentAbsUnits: number;
+  liveBid: number;
+  liveAsk: number;
+  triggerR?: number;
+}): PartialTpBeEvaluation {
+  const triggerR = input.triggerR ?? 1.0;
+  const { side, entryPrice, currentStopLoss, currentAbsUnits, liveBid, liveAsk } = input;
+  if (!(entryPrice > 0 && currentStopLoss > 0 && currentAbsUnits >= 1 && liveBid > 0 && liveAsk > 0)) {
+    return { shouldTrigger: false, closeUnits: 0, newStopLossPrice: null, currentR: 0, reason: "Invalid inputs." };
+  }
+
+  // Restart-safe guard: SL already moved to/past breakeven
+  const alreadyAtBe =
+    side === "LONG" ? currentStopLoss >= entryPrice - 0.15 : currentStopLoss <= entryPrice + 0.15;
+  if (alreadyAtBe) {
+    return {
+      shouldTrigger: false,
+      closeUnits: 0,
+      newStopLossPrice: null,
+      currentR: 0,
+      reason: "SL is already at or beyond breakeven.",
+    };
+  }
+
+  const slDist = Math.abs(entryPrice - currentStopLoss);
+  if (slDist < 0.25) {
+    return { shouldTrigger: false, closeUnits: 0, newStopLossPrice: null, currentR: 0, reason: "SL distance too small." };
+  }
+
+  const favorable = side === "LONG" ? liveBid - entryPrice : entryPrice - liveAsk;
+  const currentR = favorable / slDist;
+  if (currentR < triggerR) {
+    return {
+      shouldTrigger: false,
+      closeUnits: 0,
+      newStopLossPrice: null,
+      currentR: Math.round(currentR * 100) / 100,
+      reason: `Current move ${currentR.toFixed(2)}R < +${triggerR.toFixed(1)}R trigger.`,
+    };
+  }
+
+  const closeUnits = Math.floor(currentAbsUnits / 2);
+  return {
+    shouldTrigger: true,
+    closeUnits,
+    newStopLossPrice: Math.round(entryPrice * 100) / 100,
+    currentR: Math.round(currentR * 100) / 100,
+    reason: `Reached +${currentR.toFixed(2)}R (>= +${triggerR.toFixed(1)}R): closing ${closeUnits} oz (50%) and moving SL to breakeven $${entryPrice.toFixed(2)}.`,
+  };
+}
+
 export interface OandaAccountSummary {
   accountId: string;
   currency: string;
@@ -158,6 +226,9 @@ export class OandaDemoTrader {
   private dayStartNav: number | null = null;
   private dailyLossTriggered = false;
   private inFlight = false;
+  private readonly partialBeTakenTradeIds = new Set<string>();
+  private lastTradeManageMs = 0;
+  private managingTrades = false;
 
   constructor(cfg: AppConfig, pool: Pool | null, logger: Logger, contextService?: ContextService) {
     this.cfg = cfg;
@@ -401,6 +472,92 @@ export class OandaDemoTrader {
         error: err instanceof Error ? this.logger.redact(err.message) : "unknown",
       });
       return { closedCount: 0, closedIds: [] };
+    }
+  }
+
+  /**
+   * Live 50% Partial Take-Profit @ +1.0R + Move SL to Breakeven on the remaining 50% runner.
+   * Throttled to once every 15s and restart-safe (checks broker SL vs entry price).
+   */
+  public async manageOpenTradesPartialTpAndBreakeven(
+    liveBid?: number | null,
+    liveAsk?: number | null
+  ): Promise<{ managedCount: number; managedIds: string[] }> {
+    if (!this.isPracticeConfigured()) return { managedCount: 0, managedIds: [] };
+    if (!(typeof liveBid === "number" && liveBid > 0 && typeof liveAsk === "number" && liveAsk > 0)) {
+      return { managedCount: 0, managedIds: [] };
+    }
+    const nowMs = Date.now();
+    if (this.managingTrades || nowMs - this.lastTradeManageMs < 15_000) {
+      return { managedCount: 0, managedIds: [] };
+    }
+    this.managingTrades = true;
+    this.lastTradeManageMs = nowMs;
+    try {
+      const data = await this.oandaFetch("/openTrades");
+      const trades: any[] = Array.isArray(data?.trades) ? data.trades : [];
+      const managedIds: string[] = [];
+
+      for (const tr of trades) {
+        if (tr?.instrument !== "XAU_USD" || !tr?.id) continue;
+        const tradeId = String(tr.id);
+        if (this.partialBeTakenTradeIds.has(tradeId)) continue;
+
+        const rawUnits = Number(tr.currentUnits ?? 0);
+        const entryPrice = Number(tr.price ?? 0);
+        const currentSl = Number(tr.stopLossOrder?.price ?? 0);
+        if (!(Math.abs(rawUnits) >= 1 && entryPrice > 0 && currentSl > 0)) continue;
+
+        const side: "LONG" | "SHORT" = rawUnits > 0 ? "LONG" : "SHORT";
+        const evalRes = evaluatePartialTpAndBreakeven({
+          side,
+          entryPrice,
+          currentStopLoss: currentSl,
+          currentAbsUnits: Math.abs(rawUnits),
+          liveBid,
+          liveAsk,
+          triggerR: 1.0,
+        });
+        if (!evalRes.shouldTrigger || evalRes.newStopLossPrice === null) continue;
+
+        // 1) Close 50% of units to bank profit at +1.0R
+        if (evalRes.closeUnits >= 1) {
+          await this.oandaFetch(`/trades/${encodeURIComponent(tradeId)}/close`, {
+            method: "PUT",
+            body: JSON.stringify({ units: String(evalRes.closeUnits) }),
+          });
+        }
+
+        // 2) Move Stop-Loss on remaining 50% runner to exact Breakeven (entry price)
+        await this.oandaFetch(`/trades/${encodeURIComponent(tradeId)}/orders`, {
+          method: "PUT",
+          body: JSON.stringify({
+            stopLoss: {
+              price: evalRes.newStopLossPrice.toFixed(2),
+              timeInForce: "GTC",
+            },
+          }),
+        });
+
+        this.partialBeTakenTradeIds.add(tradeId);
+        managedIds.push(tradeId);
+        this.logger.info("Executed 50% Partial TP @ +1.0R & moved SL to Breakeven", {
+          tradeId,
+          side,
+          closedUnits: evalRes.closeUnits,
+          remainingUnits: Math.abs(rawUnits) - evalRes.closeUnits,
+          newStopLoss: evalRes.newStopLossPrice,
+          currentR: evalRes.currentR,
+        });
+      }
+      return { managedCount: managedIds.length, managedIds };
+    } catch (err) {
+      this.logger.warn("Partial TP / Breakeven check failed", {
+        error: err instanceof Error ? this.logger.redact(err.message) : "unknown",
+      });
+      return { managedCount: 0, managedIds: [] };
+    } finally {
+      this.managingTrades = false;
     }
   }
 

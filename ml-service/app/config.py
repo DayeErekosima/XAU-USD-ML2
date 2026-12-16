@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     # Phase 2 & 3 centralized execution & timing parameters (identical across backtest & live)
     # Demo testing: 0.53 (~7 trades/wk); Production deployment: set MIN_HOURLY_DIRECTIONAL_PROB=0.56 in .env
     MIN_HOURLY_DIRECTIONAL_PROB: float = 0.53
+    MIN_EXPECTED_MOVE_USD: float = 4.0
     MAX_NEUTRAL_PROB: float = 0.55
     ENTRY_EXPIRY_MAX_MINUTE: int = 30
     MIN_REMAINING_MOVE_ATR_1H: float = 0.40
