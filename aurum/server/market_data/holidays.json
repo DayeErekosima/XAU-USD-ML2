@@ -1,0 +1,23 @@
+{
+  "description": "Scheduled full-day XAU/USD market closure dates in America/New_York trading calendar (YYYY-MM-DD). Never flagged as missing data.",
+  "full_day_holidays": [
+    "2023-01-01",
+    "2023-04-07",
+    "2023-12-25",
+    "2024-01-01",
+    "2024-03-29",
+    "2024-12-25",
+    "2025-01-01",
+    "2025-04-18",
+    "2025-12-25",
+    "2026-01-01",
+    "2026-04-03",
+    "2026-12-25",
+    "2027-01-01",
+    "2027-03-26",
+    "2027-12-25",
+    "2028-01-01",
+    "2028-04-14",
+    "2028-12-25"
+  ]
+}

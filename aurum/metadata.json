@@ -1,0 +1,6 @@
+{
+  "name": "AURUM",
+  "description": "Institutional quantitative analysis and prediction terminal for XAU/USD across 15min and 1h horizons.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
