@@ -324,7 +324,10 @@ def build_two_stage_decision(
     slippage_usd: float = 0.10,
     max_spread_to_sl_ratio: float | None = None,
     max_cost_to_reward_ratio: float | None = None,
+    skip_sideways: bool = True,
     skip_low_volatility: bool = False,
+    sideways_risk_multiplier: float = 0.25,
+    skip_mtf_countertrend: bool = False,
     h4_direction: str | None = None,
     h4_disagreement_prob_penalty: float = 0.0,
     use_ev_score_gate: bool = False,
@@ -357,11 +360,42 @@ def build_two_stage_decision(
     bias_dir = raw_bias if bias_passed else "NEUTRAL"
 
     daily_dir = daily_forecast.get("direction") if daily_forecast else None
+    aligned_4h = bool(h4_direction == raw_bias)
+    aligned_1d = bool(daily_dir == raw_bias)
+    opposes_both_mtf = (
+        h4_direction in ("BULLISH", "BEARISH")
+        and h4_direction != raw_bias
+        and daily_dir in ("BULLISH", "BEARISH")
+        and daily_dir != raw_bias
+    )
+    if aligned_4h and aligned_1d:
+        mtf_tier = "ALIGNED"
+        risk_multiplier = 1.0
+        effective_min_rr = max(min_rr, 2.0)
+    elif opposes_both_mtf:
+        mtf_tier = "COUNTERTREND"
+        risk_multiplier = 0.5
+        effective_min_rr = min_rr
+    elif h4_disagrees:
+        mtf_tier = "MIXED_4H_OPPOSED"
+        risk_multiplier = 0.5
+        effective_min_rr = min_rr
+    else:
+        mtf_tier = "MIXED"
+        risk_multiplier = 0.75
+        effective_min_rr = min_rr
+
     conf_adj = 0.0
     confluence_state = "1H_BIAS_ONLY"
-    if bias_dir != "NEUTRAL" and daily_dir == bias_dir:
-        conf_adj += 8.0
+    if bias_dir != "NEUTRAL" and mtf_tier == "ALIGNED":
+        conf_adj += 10.0
+        confluence_state = "1H_4H_1D_ALIGNED"
+    elif bias_dir != "NEUTRAL" and daily_dir == bias_dir:
+        conf_adj += 6.0
         confluence_state = "1H_1D_ALIGNED"
+    elif bias_dir != "NEUTRAL" and mtf_tier == "COUNTERTREND":
+        conf_adj -= 6.0
+        confluence_state = "COUNTERTREND_4H_1D"
     elif bias_dir != "NEUTRAL" and daily_dir in ("BULLISH", "BEARISH") and daily_dir != bias_dir:
         conf_adj -= 4.0
         confluence_state = "COUNTERTREND_1D"
@@ -409,7 +443,7 @@ def build_two_stage_decision(
         else:
             cand_sl = round(reference_price - 1.0 * atr_15_safe, 2)
         cand_sl_dist = max(reference_price - cand_sl, 1.0)
-        cand_tp1_dist = max(1.2 * atr_1h_safe, min_rr * cand_sl_dist)
+        cand_tp1_dist = max(1.2 * atr_1h_safe, effective_min_rr * cand_sl_dist)
         cand_tp1 = round(reference_price + cand_tp1_dist, 2)
         cand_tp2 = round(reference_price + max(1.8 * atr_1h_safe, 2.8 * cand_sl_dist), 2)
         cand_tp3 = round(reference_price + max(2.4 * atr_1h_safe, 3.6 * cand_sl_dist), 2)
@@ -419,7 +453,7 @@ def build_two_stage_decision(
         else:
             cand_sl = round(reference_price + 1.0 * atr_15_safe, 2)
         cand_sl_dist = max(cand_sl - reference_price, 1.0)
-        cand_tp1_dist = max(1.2 * atr_1h_safe, min_rr * cand_sl_dist)
+        cand_tp1_dist = max(1.2 * atr_1h_safe, effective_min_rr * cand_sl_dist)
         cand_tp1 = round(reference_price - cand_tp1_dist, 2)
         cand_tp2 = round(reference_price - max(1.8 * atr_1h_safe, 2.8 * cand_sl_dist), 2)
         cand_tp3 = round(reference_price - max(2.4 * atr_1h_safe, 3.6 * cand_sl_dist), 2)
@@ -563,21 +597,54 @@ def build_two_stage_decision(
     if not sniper_ok:
         rejection_codes.append("REJECTED_NO_M15_TRIGGER")
 
-    regime_ok = (regime != "SIDEWAYS") and (not skip_low_volatility or regime != "LOW_VOLATILITY")
+    is_chop_regime = regime in ("SIDEWAYS", "LOW_VOLATILITY")
+    regime_blocked = (skip_sideways and regime == "SIDEWAYS") or (
+        skip_low_volatility and regime == "LOW_VOLATILITY"
+    )
+    regime_ok = not regime_blocked
+    if regime_ok and is_chop_regime:
+        risk_multiplier = min(risk_multiplier, sideways_risk_multiplier)
+    if sniper_15m.get("confluence_boost"):
+        risk_multiplier = round(min(1.0, risk_multiplier + 0.25), 2)
     gates.append({
         "name": "regime_not_sideways",
         "code": "REJECTED_SIDEWAYS_REGIME",
         "passed": regime_ok,
         "value": regime,
-        "threshold": "!= SIDEWAYS" + (" & != LOW_VOLATILITY" if skip_low_volatility else ""),
+        "threshold": (
+            "!= SIDEWAYS" + (" & != LOW_VOLATILITY" if skip_low_volatility else "")
+            if skip_sideways
+            else f"{sideways_risk_multiplier:.2f}× size in SIDEWAYS/LOW_VOL"
+        ),
         "reason": (
-            f"Regime {regime} supports 1H expansion targets."
-            if regime_ok
-            else f"Skipping {regime} regime (1H expansion targets stall)."
+            f"Regime {regime} — scaling position to {risk_multiplier:.2f}× risk (quarter size)."
+            if (regime_ok and is_chop_regime)
+            else (
+                f"Regime {regime} supports 1H expansion targets."
+                if regime_ok
+                else f"Skipping {regime} regime (1H expansion targets stall)."
+            )
         ),
     })
     if not regime_ok:
         rejection_codes.append("REJECTED_SIDEWAYS_REGIME")
+
+    if skip_mtf_countertrend:
+        mtf_ok = mtf_tier != "COUNTERTREND"
+        gates.append({
+            "name": "mtf_no_countertrend",
+            "code": "REJECTED_COUNTERTREND_MTF",
+            "passed": mtf_ok,
+            "value": mtf_tier,
+            "threshold": "!= COUNTERTREND",
+            "reason": (
+                f"MTF alignment {mtf_tier} ({risk_multiplier:.2f}× size, {effective_min_rr:.1f}R TP)."
+                if mtf_ok
+                else "REJECTED_COUNTERTREND_MTF: 1H bias opposes both 4H & 1D trend."
+            ),
+        })
+        if not mtf_ok:
+            rejection_codes.append("REJECTED_COUNTERTREND_MTF")
 
     agree_ok = hourly_disagreement <= max_disagreement
     gates.append({
@@ -645,6 +712,8 @@ def build_two_stage_decision(
             "risk_reward_tp1": rr_tp1,
             "risk_reward_tp2": rr_tp2,
             "net_rr_tp1": round(net_rr, 2),
+            "risk_multiplier": risk_multiplier,
+            "mtf_tier": mtf_tier,
             "trigger_key": (sniper_15m.get("triggers_fired") or [None])[0],
             "trigger_label": sniper_15m.get("primary_trigger"),
             "invalidation": [

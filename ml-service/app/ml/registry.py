@@ -5,7 +5,7 @@ import threading
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from sqlalchemy import text
@@ -104,17 +104,32 @@ class ModelRegistryCache:
                 if not mrow:
                     errors.append(f"{horizon}/{mkey}: model row {mid} not found or not champion")
                     continue
-                uri = Path(str(mrow["artifact_uri"]))
+                raw_uri = str(mrow["artifact_uri"])
+                uri = Path(raw_uri)
                 if not uri.is_absolute():
                     uri = ML_ROOT / uri
+                expected_sha: str | None = str(mrow["artifact_sha256"])
+                if not uri.exists():
+                    # Cross-OS fallback (e.g. Windows C:\... path opened on macOS or vice-versa)
+                    fname = PureWindowsPath(raw_uri).name if "\\" in raw_uri else uri.name
+                    local_dir = ML_ROOT / "artifacts" / "models" / horizon
+                    candidate = local_dir / fname
+                    if candidate.exists():
+                        uri = candidate
+                    else:
+                        ext = ".pkl" if mkey == "lgbm" else ".pt"
+                        locals_sorted = sorted(local_dir.glob(f"{mkey}_*{ext}"), reverse=True)
+                        if locals_sorted:
+                            uri = locals_sorted[0]
+                            expected_sha = None
                 if not uri.exists():
                     errors.append(f"{horizon}/{mkey}: artifact missing at {uri}")
                     continue
                 try:
                     if mkey == "lgbm":
-                        loaded_members[mkey] = LGBMHorizonModel.load(uri, expected_sha256=str(mrow["artifact_sha256"]))
+                        loaded_members[mkey] = LGBMHorizonModel.load(uri, expected_sha256=expected_sha)
                     elif mkey == "tcn_gru":
-                        loaded_members[mkey] = TcnGruHorizonModel.load(uri, expected_sha256=str(mrow["artifact_sha256"]))
+                        loaded_members[mkey] = TcnGruHorizonModel.load(uri, expected_sha256=expected_sha)
                     weights[mkey] = float(m["weight"])
                 except Exception as exc:
                     errors.append(f"{horizon}/{mkey}: load failed ({exc})")

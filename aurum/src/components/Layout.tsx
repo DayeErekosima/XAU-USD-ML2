@@ -88,25 +88,28 @@ export function Layout({
   const clocks = useClocks();
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-white flex flex-col lg:flex-row">
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 bg-[#151A23] border-r border-[#252E3F] sticky top-0 h-screen">
-        <div className="h-14 px-5 flex items-center gap-3 border-b border-[#252E3F]">
-          <div className="w-7 h-7 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/50 flex items-center justify-center shrink-0">
-            <span className="font-mono text-xs font-semibold text-[#D4AF37]">
+    <div className="min-h-screen bg-[#090D16] text-white flex flex-col lg:flex-row">
+      {/* Desktop Left Sidebar — Pulsefolio-inspired obsidian rail */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 bg-[#0C101B] border-r border-white/[0.06] sticky top-0 h-screen">
+        <div className="h-16 px-5 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#10B981] to-[#059669] flex items-center justify-center shrink-0 shadow-sm shadow-[#10B981]/20">
+            <span className="font-mono text-xs font-bold text-[#090D16]">
               Au
             </span>
           </div>
-          <span className="text-[15px] font-semibold tracking-tight text-white whitespace-nowrap">
-            AURUM
+          <span className="text-[16px] font-semibold tracking-tight text-white whitespace-nowrap">
+            Aurum
           </span>
         </div>
 
         <nav
           aria-label="Primary navigation"
-          className="flex-1 px-3 py-4 flex flex-col gap-1 overflow-y-auto"
+          className="flex-1 px-3 py-3 flex flex-col gap-1 overflow-y-auto"
         >
-          {NAV_ITEMS.map((item) => {
+          <div className="px-3 pt-1 pb-2 text-[10px] font-semibold uppercase tracking-widest text-[#64748B]">
+            Overview
+          </div>
+          {NAV_ITEMS.slice(0, 3).map((item) => {
             const Icon = item.icon;
             const isActive = activeRoute === item.id;
             return (
@@ -114,10 +117,33 @@ export function Layout({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all whitespace-nowrap text-left cursor-pointer ${
                   isActive
-                    ? "bg-[#1B2230] text-[#D4AF37] border border-[#252E3F]"
-                    : "text-[#A0A7B4] hover:text-white hover:bg-[#1B2230]/50 border border-transparent"
+                    ? "bg-[#10B981]/12 text-[#10B981]"
+                    : "text-[#8B95A5] hover:text-white hover:bg-white/[0.04]"
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+
+          <div className="px-3 pt-5 pb-2 text-[10px] font-semibold uppercase tracking-widest text-[#64748B]">
+            Tools
+          </div>
+          {NAV_ITEMS.slice(3).map((item) => {
+            const Icon = item.icon;
+            const isActive = activeRoute === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all whitespace-nowrap text-left cursor-pointer ${
+                  isActive
+                    ? "bg-[#10B981]/12 text-[#10B981]"
+                    : "text-[#8B95A5] hover:text-white hover:bg-white/[0.04]"
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -127,9 +153,9 @@ export function Layout({
           })}
         </nav>
 
-        <div className="px-5 py-3.5 border-t border-[#252E3F] text-xs text-[#A0A7B4] flex items-center justify-between">
-          <span>Gateway</span>
-          <span className="font-mono tabular-nums text-white/80">
+        <div className="px-5 py-4 border-t border-white/[0.06] text-xs text-[#64748B] flex items-center justify-between">
+          <span>XAU/USD Only</span>
+          <span className="font-mono tabular-nums text-[#8B95A5]">
             v{gatewayVersion}
           </span>
         </div>
@@ -138,43 +164,46 @@ export function Layout({
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen pb-16 lg:pb-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 h-14 bg-[#151A23] border-b border-[#252E3F] px-4 lg:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-16 bg-[#090D16]/85 backdrop-blur-md border-b border-white/[0.06] px-4 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="lg:hidden flex items-center gap-2 shrink-0">
-              <div className="w-6 h-6 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/50 flex items-center justify-center">
-                <span className="font-mono text-[11px] font-semibold text-[#D4AF37]">
+              <div className="w-7 h-7 rounded-lg bg-[#10B981] flex items-center justify-center">
+                <span className="font-mono text-[11px] font-bold text-[#090D16]">
                   Au
                 </span>
               </div>
               <span className="text-sm font-semibold tracking-tight text-white">
-                AURUM
+                Aurum
               </span>
             </div>
 
-            <div className="inline-flex items-center px-2.5 py-1 rounded bg-[#1B2230] border border-[#D4AF37]/35 font-mono text-xs font-medium text-[#D4AF37] whitespace-nowrap shrink-0">
-              XAU/USD · 15m + 1H
+            <div className="hidden sm:flex flex-col">
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-[#64748B]">
+                XAU/USD Terminal
+              </span>
+              <span className="text-sm font-semibold text-white tracking-tight">
+                {NAV_ITEMS.find((n) => n.id === activeRoute)?.label ?? "Dashboard"}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 lg:gap-6 shrink-0">
-            {/* Synchronized UTC & Local Clocks */}
+          <div className="flex items-center gap-3 lg:gap-4 shrink-0">
             <div
-              className="hidden md:flex items-center gap-3 text-xs font-mono tabular-nums text-[#A0A7B4]"
+              className="hidden md:flex items-center gap-2.5 text-xs font-mono tabular-nums text-[#8B95A5] bg-[#111622] border border-white/[0.06] rounded-full px-3.5 py-1.5"
               aria-label="UTC and local clocks"
             >
               <span className="text-white">{clocks.utcTime}</span>
-              <span aria-hidden="true" className="text-[#252E3F]">
-                |
+              <span aria-hidden="true" className="text-white/15">
+                ·
               </span>
               <span>
                 {clocks.localTime} {clocks.localZone}
               </span>
             </div>
 
-            {/* Active Provider & Data Status */}
-            <div className="flex items-center gap-2.5">
-              <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded bg-[#1B2230] border border-[#252E3F] font-mono text-[11px] text-[#A0A7B4] whitespace-nowrap shrink-0">
-                Provider: <strong className="ml-1.5 text-white font-medium">{formatProviderLabel(activeProvider)}</strong>
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full bg-[#111622] border border-white/[0.06] font-mono text-[11px] text-[#8B95A5] whitespace-nowrap shrink-0">
+                {formatProviderLabel(activeProvider)}
               </span>
               <DataStatusPill status={dataStatus} />
             </div>
@@ -182,20 +211,14 @@ export function Layout({
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 py-6 lg:px-8 lg:py-7">
+        <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 py-6 lg:px-8 lg:py-7">
           {children}
         </main>
 
-        {/* Persistent Institutional Disclaimer Footer */}
-        <footer className="border-t border-[#252E3F] bg-[#151A23]/60 px-4 lg:px-8 py-3.5 text-xs text-[#A0A7B4] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+        {/* Compact Footer */}
+        <footer className="border-t border-white/[0.05] px-4 lg:px-8 py-3 text-[11px] text-[#64748B] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
           <span>{DISCLAIMER_TEXT}</span>
-          <div className="flex items-center gap-3 font-mono tabular-nums text-[11px]">
-            <span>XAU/USD Only</span>
-            <span aria-hidden="true">·</span>
-            <span>{clocks.utcDate} UTC</span>
-            <span aria-hidden="true">·</span>
-            <span>Steps 6, 8 &amp; 9 Terminal</span>
-          </div>
+          <span className="font-mono tabular-nums">{clocks.utcDate} UTC</span>
         </footer>
       </div>
 

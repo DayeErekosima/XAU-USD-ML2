@@ -28,14 +28,17 @@ class Settings(BaseSettings):
     EVENT_RISK_STALE_HOURS: int = 24
     EVENT_RISK_FAIL_CLOSED: bool = False
     # Phase 2 & 3 centralized execution & timing parameters (identical across backtest & live)
-    # Promoted from 180-day 6-fold zero-lookahead ablation (A2_Baseline_56 + skip LOW_VOLATILITY)
-    MIN_HOURLY_DIRECTIONAL_PROB: float = 0.56
+    # Demo testing: 0.53 (~7 trades/wk); Production deployment: set MIN_HOURLY_DIRECTIONAL_PROB=0.56 in .env
+    MIN_HOURLY_DIRECTIONAL_PROB: float = 0.53
     MAX_NEUTRAL_PROB: float = 0.55
     ENTRY_EXPIRY_MAX_MINUTE: int = 30
     MIN_REMAINING_MOVE_ATR_1H: float = 0.40
     MAX_SPREAD_TO_SL_RATIO: float = 0.25
     MAX_COST_TO_REWARD_RATIO: float = 0.15
-    SKIP_LOW_VOLATILITY: bool = True
+    SKIP_SIDEWAYS: bool = False
+    SKIP_LOW_VOLATILITY: bool = False
+    SIDEWAYS_RISK_MULTIPLIER: float = 0.25
+    SKIP_MTF_COUNTERTREND: bool = True
     H4_DISAGREEMENT_PROB_PENALTY: float = 0.02
     EV_OPPORTUNITY_THRESHOLD_R: float = 0.15
     MIN_NET_RR: float = 1.50

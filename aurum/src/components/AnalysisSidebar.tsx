@@ -482,10 +482,43 @@ export function AnalysisSidebar({
 
   const rrLabel = formatRiskReward(forecastOverlay);
 
+  const [pred4h, setPred4h] = useState<{
+    model_status: string;
+    direction?: string;
+    raw_direction?: string;
+    directional_odds_pct?: number;
+    predicted_4h_close_raw?: number;
+    raw_regressor_move_usd?: number;
+    atr_4h_expansion_target?: number;
+    interval_80?: { low: number; high: number };
+    as_of_4h_candle?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load4h = async () => {
+      try {
+        const res = await fetch("/api/predictions/4h");
+        const body = await res.json();
+        if (active && body?.ok && body.data) {
+          setPred4h(body.data);
+        }
+      } catch {
+        // non-fatal
+      }
+    };
+    void load4h();
+    const id = setInterval(() => void load4h(), 60_000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
+
   return (
     <aside
       aria-label="Quantitative Analysis & Forecast Sidebar"
-      className="bg-[#1B2230] border border-[#252E3F] rounded-lg divide-y divide-[#252E3F]"
+      className="bg-[#111622] border border-white/[0.06] rounded-2xl divide-y divide-white/[0.06]"
     >
       {/* 1. Horizon Toggle (15m | 1H) & ML Signal Bias Pill */}
       <div className="p-4 space-y-3.5">
@@ -533,11 +566,70 @@ export function AnalysisSidebar({
           </span>
         </div>
 
-        {isTrained && forecastOverlay.macroTrendNotice ? (
-          <div className="rounded bg-[#0B0E14] border border-[#D4AF37]/30 px-2.5 py-1.5 text-[11px] text-[#D4AF37] font-mono">
-            {forecastOverlay.macroTrendNotice}
+        {/* 1b. Model Summary — Compact MTF Direction Boxes (15m / 1H / 4H / 1D) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-white">Model Summary</span>
+            {pred4h && pred4h.model_status === "TRAINED" && pred4h.predicted_4h_close_raw != null ? (
+              <span className="font-mono text-[10px] text-[#A0A7B4]">
+                4H Close:{" "}
+                <strong className="text-white">
+                  ${pred4h.predicted_4h_close_raw.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </strong>
+              </span>
+            ) : null}
           </div>
-        ) : null}
+          <div className="grid grid-cols-4 gap-1.5 font-mono">
+            {(
+              [
+                {
+                  tf: "15m",
+                  dir:
+                    mtf?.timeframes?.find((t) => t.timeframe === "15min")?.bias ??
+                    "NEUTRAL",
+                },
+                {
+                  tf: "1H",
+                  dir: isTrained
+                    ? forecastOverlay.direction
+                    : mtf?.timeframes?.find((t) => t.timeframe === "1h")?.bias ?? "NEUTRAL",
+                },
+                {
+                  tf: "4H",
+                  dir:
+                    pred4h?.model_status === "TRAINED" && pred4h.direction
+                      ? pred4h.direction
+                      : mtf?.timeframes?.find((t) => t.timeframe === "4h")?.bias ?? "NEUTRAL",
+                },
+                {
+                  tf: "1D",
+                  dir:
+                    mtf?.timeframes?.find((t) => t.timeframe === "1d")?.bias ??
+                    "NEUTRAL",
+                },
+              ] as const
+            ).map((item) => {
+              const isBull = item.dir === "BULLISH";
+              const isBear = item.dir === "BEARISH";
+              const boxCls = isBull
+                ? "bg-[#00C087]/15 border-[#00C087]/50 text-[#00C087]"
+                : isBear
+                  ? "bg-[#F6465D]/15 border-[#F6465D]/50 text-[#F6465D]"
+                  : "bg-[#0B0E14] border-[#252E3F] text-[#A0A7B4]";
+              return (
+                <div
+                  key={item.tf}
+                  className={`rounded border px-2 py-1.5 text-center ${boxCls}`}
+                >
+                  <div className="text-[10px] font-bold">{item.tf}</div>
+                  <div className="text-[9px] uppercase tracking-wider mt-0.5">
+                    {isBull ? "Bull" : isBear ? "Bear" : "Flat"}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         {/* 2. Model Confidence Bar */}
         <div className="space-y-1.5 pt-1">
@@ -546,7 +638,7 @@ export function AnalysisSidebar({
             <span className="font-mono tabular-nums text-[11px] text-[#A0A7B4]">
               {isTrained && confidencePct !== null
                 ? `${Math.round(confidencePct)}%`
-                : "Awaiting Step 14 Trained Ensemble"}
+                : "—"}
             </span>
           </div>
           <div
@@ -576,12 +668,9 @@ export function AnalysisSidebar({
               />
             ) : null}
           </div>
-          <p className="text-[10px] text-[#A0A7B4] leading-snug">
-            {CONFIDENCE_DISCLAIMER_TEXT}
-          </p>
         </div>
 
-        {/* 3. Key Trade Levels (3-Column Grid — ALWAYS shows predicted Target Figure when trained!) */}
+        {/* 3. Key Trade Levels (Target, Take Profit, Stop Loss) */}
         <div className="grid grid-cols-3 gap-2 pt-1">
           <div className="p-2.5 rounded bg-[#151A23] border border-[#252E3F]">
             <div className="text-[10px] text-[#A0A7B4]">Target level</div>
@@ -615,34 +704,6 @@ export function AnalysisSidebar({
               forecastOverlay.stopLoss !== undefined
                 ? `$${forecastOverlay.stopLoss.toFixed(2)}`
                 : "—"}
-            </div>
-            {isTradeSignal && forecastOverlay.structureBasis ? (
-              <div className="text-[9px] text-[#A0A7B4] truncate mt-0.5" title={forecastOverlay.structureBasis}>
-                {forecastOverlay.structureBasis}
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        {/* 3b. Max 3% Balance Risk Position Sizer (keeps SL at true structure break!) */}
-        <div className="rounded bg-[#151A23] border border-[#252E3F] p-2.5 flex items-center justify-between gap-2 text-[11px] font-mono">
-          <label className="flex items-center gap-1.5 text-[#A0A7B4]">
-            <span>Balance $</span>
-            <input
-              type="number"
-              min={50}
-              step={100}
-              value={demoBalance}
-              onChange={(e) => handleBalanceChange(e.target.value)}
-              className="w-20 px-1.5 py-0.5 rounded bg-[#0B0E14] border border-[#252E3F] text-white tabular-nums text-[11px]"
-            />
-          </label>
-          <div className="text-right tabular-nums">
-            <div className="text-[#D4AF37] font-semibold">
-              {recommendedLots !== null ? `${recommendedLots.toFixed(2)} lots` : "Wait ≥60%"}
-            </div>
-            <div className="text-[9px] text-[#A0A7B4]">
-              ≤3% cap (${maxRiskUsd.toFixed(0)})
             </div>
           </div>
         </div>

@@ -138,6 +138,8 @@ export interface LiveSignalPayload {
     entry_price: number;
     stop_loss: number;
     take_profit_1: number;
+    risk_multiplier?: number;
+    mtf_tier?: string;
     structure_basis?: string;
   } | null;
 }
@@ -578,15 +580,20 @@ export class OandaDemoTrader {
       return { executed: false, status: "SKIPPED", reason };
     }
 
-    // Step 1.2: Dynamic account-currency -> USD conversion + spread/slippage-aware sizing
+    // Step 1.2 + MTF tier scaling: 1.0x risk when ALIGNED (1H+4H+1D), 0.75x when MIXED
     const slDist = Math.abs(setup.entry_price - setup.stop_loss);
     const usdPerAccountCcy = await this.getUsdPerAccountCurrency(snap.currency);
     const estCostPerOzUsd = (this.cfg.ASSUMED_SPREAD_USD || 0.3) + 0.2;
+    const riskMult =
+      typeof setup.risk_multiplier === "number" && setup.risk_multiplier > 0 && setup.risk_multiplier <= 1.0
+        ? setup.risk_multiplier
+        : 1.0;
+    const effectiveRiskPct = this.riskPct * riskMult;
     const sizing = calculatePracticePositionUnits({
       accountNav: snap.nav,
       accountCurrency: snap.currency,
       usdPerAccountCurrency: usdPerAccountCcy,
-      riskPct: this.riskPct,
+      riskPct: effectiveRiskPct,
       slDistanceUsd: slDist,
       estimatedCostUsdPerOz: estCostPerOzUsd,
     });

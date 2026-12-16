@@ -946,10 +946,10 @@ export const CandlestickChart = forwardRef<
   return (
     <section
       aria-label="XAU/USD Candlestick Chart"
-      className="bg-[#1B2230] border border-[#252E3F] rounded-lg overflow-hidden"
+      className="bg-[#111622] border border-white/[0.06] rounded-2xl overflow-hidden"
     >
       {/* Institutional Chart Header Bar */}
-      <div className="px-4 py-3 border-b border-[#252E3F] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-5 py-3.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
         {/* Left: XAU/USD + Spot Gold + Live Mid + Daily Change + Bid/Ask/Spread */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
           <div className="flex items-center gap-2">
@@ -1016,7 +1016,7 @@ export const CandlestickChart = forwardRef<
           <div
             role="group"
             aria-label="Chart timeframe"
-            className="inline-flex items-center rounded-md bg-[#0B0E14] border border-[#252E3F] p-0.5"
+            className="inline-flex items-center rounded-lg bg-[#090D16] border border-white/[0.06] p-0.5"
           >
             {TIMEFRAMES.map((tf) => {
               const active = timeframe === tf.id;
@@ -1025,9 +1025,9 @@ export const CandlestickChart = forwardRef<
                   key={tf.id}
                   type="button"
                   onClick={() => setTimeframe(tf.id)}
-                  className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? "bg-[#D4AF37] text-[#0B0E14]"
+                      ? "bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/30"
                       : "text-[#A0A7B4] hover:text-white"
                   }`}
                 >

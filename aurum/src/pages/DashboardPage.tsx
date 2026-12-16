@@ -75,15 +75,15 @@ function StatusBanner({
   const b = config[dataStatus];
   const containerStyles =
     b.tone === "red"
-      ? "bg-[#F6465D]/10 border-[#F6465D]/35 text-[#F6465D]"
+      ? "bg-[#F43F5E]/10 border-[#F43F5E]/30 text-[#F43F5E]"
       : b.tone === "gold"
-        ? "bg-[#D4AF37]/10 border-[#D4AF37]/35 text-[#D4AF37]"
-        : "bg-[#151A23] border-[#252E3F] text-[#A0A7B4]";
+        ? "bg-[#F59E0B]/10 border-[#F59E0B]/30 text-[#F59E0B]"
+        : "bg-[#111622] border-white/[0.06] text-[#94A3B8]";
 
   return (
     <div
       role="status"
-      className={`rounded-lg border px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${containerStyles}`}
+      className={`rounded-2xl border px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${containerStyles}`}
     >
       <div className="flex items-start gap-3 min-w-0">
         {b.tone === "neutral" ? (
@@ -159,10 +159,10 @@ export function DashboardPage({
     [];
   const wsDotColor =
     stream.connectionState === "CONNECTED"
-      ? "bg-[#00C087]"
+      ? "bg-[#10B981]"
       : stream.connectionState === "POLLING_FALLBACK"
-        ? "bg-[#D4AF37]"
-        : "bg-[#F6465D]";
+        ? "bg-[#F59E0B]"
+        : "bg-[#F43F5E]";
 
   return (
     <div className="space-y-5">
@@ -181,25 +181,25 @@ export function DashboardPage({
         {/* Left Main Column */}
         <div className="xl:col-span-8 min-w-0 space-y-5">
           {/* Compact Feed & Session Strip */}
-          <div className="bg-[#151A23] border border-[#252E3F] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+          <div className="bg-[#111622] border border-white/[0.06] rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 text-[#A0A7B4]">
+              <span className="inline-flex items-center gap-1.5 text-[#94A3B8]">
                 <span
                   className={`w-2 h-2 rounded-full ${wsDotColor}`}
                   aria-hidden="true"
                 />
                 <span>WS {stream.connectionState}</span>
               </span>
-              <span className="text-[#252E3F]">|</span>
-              <span className="text-[#A0A7B4]">
+              <span className="text-white/10">|</span>
+              <span className="text-[#94A3B8]">
                 Sessions:{" "}
                 <strong className="text-white font-medium">
                   {sessions.length > 0 ? sessions.join(" · ") : "Off-Session"}
                 </strong>
               </span>
-              <span className="text-[#252E3F] hidden sm:inline">|</span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[#A0A7B4]">
-                <Radio className="w-3 h-3 text-[#D4AF37]" aria-hidden="true" />
+              <span className="text-white/10 hidden sm:inline">|</span>
+              <span className="hidden sm:inline-flex items-center gap-1 text-[#94A3B8]">
+                <Radio className="w-3 h-3 text-[#10B981]" aria-hidden="true" />
                 <span>
                   15m bars:{" "}
                   <strong className="text-white tabular-nums">
@@ -209,14 +209,14 @@ export function DashboardPage({
               </span>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-[#A0A7B4]">
+            <div className="flex items-center gap-2 text-[11px] text-[#94A3B8]">
               <span>
                 ML Engine:{" "}
                 <strong
                   className={
                     analysis.mlStatus === "OK"
-                      ? "text-[#00C087]"
-                      : "text-[#D4AF37]"
+                      ? "text-[#10B981]"
+                      : "text-[#F59E0B]"
                   }
                 >
                   {analysis.mlStatus}

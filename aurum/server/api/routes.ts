@@ -1245,6 +1245,9 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   router.get("/predictions/latest", validateSymbolMiddleware, (req, res) => {
     void proxyMlJson(req, res, "/v1/predictions/latest", "GET");
   });
+  router.get("/predictions/4h", validateSymbolMiddleware, (req, res) => {
+    void proxyMlJson(req, res, "/v1/predictions/4h", "GET");
+  });
   router.post("/predictions/run", validateSymbolMiddleware, (req, res) => {
     void proxyMlJson(req, res, "/v1/predictions/run", "POST");
   });

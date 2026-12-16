@@ -47,10 +47,7 @@ describe("AnalysisSidebar — honest Model Not Trained state & deterministic rea
     );
 
     expect(html).toContain("Model Not Trained");
-    expect(html).toContain("Awaiting Step 14 Trained Ensemble");
-    expect(html).toContain(
-      "composite model agreement index — not probability of profit"
-    );
+    expect(html).toContain("Model Summary");
     expect(html).toContain("No Trade");
     expect(html).toContain("RSI —");
     expect(html).toContain("Unavailable");

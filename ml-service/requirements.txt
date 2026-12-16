@@ -10,4 +10,5 @@ scikit-learn==1.6.0
 scipy==1.14.1
 python-dotenv==1.0.1
 lightgbm==4.5.0
+xgboost==2.1.4
 torch==2.6.0
