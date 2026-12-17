@@ -32,8 +32,12 @@ class Settings(BaseSettings):
     MIN_HOURLY_DIRECTIONAL_PROB: float = 0.53
     MIN_EXPECTED_MOVE_USD: float = 4.0
     MAX_TARGET_DISTANCE_USD: float | None = None
-    SKIP_LATE_NY_UTC: bool = True
+    TRADING_SESSION_START_HOUR_UTC: int = 7   # London Open (07:00 UTC)
+    TRADING_SESSION_END_HOUR_UTC: int = 19    # 3 hours before NY Close (19:00 UTC)
     ENFORCE_15M_EMA9_ANTI_FIGHT: bool = True
+    ENABLE_LIVE_DXY_MACRO_FILTER: bool = True
+    OANDA_API_TOKEN: str | None = None
+    OANDA_ACCOUNT_ID: str | None = None
     MAX_NEUTRAL_PROB: float = 0.55
     ENTRY_EXPIRY_MAX_MINUTE: int = 30
     MIN_REMAINING_MOVE_ATR_1H: float = 0.40

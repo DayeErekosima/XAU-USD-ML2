@@ -223,6 +223,7 @@ export class OandaDemoTrader {
   private readonly maxDailyLossPct = 6.0;
   private readonly maxOpenTrades = 2;
   private readonly maxPositionUnits = 10;
+  private readonly enablePartialTpBe = false; // Disabled per 180d/30d audit: full 1.8R-2.0R + 2h time-stop outperforms
   private readonly maxHoldMinutes = MAX_HOLD_MINUTES_PARITY;
   private dayKey: string | null = null;
   private dayStartNav: number | null = null;
@@ -485,7 +486,7 @@ export class OandaDemoTrader {
     liveBid?: number | null,
     liveAsk?: number | null
   ): Promise<{ managedCount: number; managedIds: string[] }> {
-    if (!this.isPracticeConfigured()) return { managedCount: 0, managedIds: [] };
+    if (!this.enablePartialTpBe || !this.isPracticeConfigured()) return { managedCount: 0, managedIds: [] };
     if (!(typeof liveBid === "number" && liveBid > 0 && typeof liveAsk === "number" && liveAsk > 0)) {
       return { managedCount: 0, managedIds: [] };
     }

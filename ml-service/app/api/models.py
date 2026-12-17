@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.config import ML_ROOT, get_settings
 from app.data.candles import load_candles
 from app.data.events import check_event_risk_window
+from app.data.macro_intraday import evaluate_intraday_macro_confirmation, get_live_intraday_macro_snapshot
 from app.db import get_engine
 from app.envelope import ok_response
 from app.indicators.engine import compute_indicators
@@ -180,14 +181,13 @@ def _infer_single_horizon(
                         }
 
         # Global execution safety guards (validated on 180d & 30d zero-lookahead):
-        # 1) Skip late-NY low-liquidity drift & rollover halt (20:00–23:30 UTC)
+        # 1) Active trading window: London Open (07:00 UTC) -> 3h before NY Close (19:00 UTC)
         # 2) 15m EMA-9 Anti-Fight Guard: never SELL when Close > EMA-9; never BUY when Close < EMA-9
+        # 3) Live Intraday Synthetic ICE DXY + US 10Y Yield Confirmation (blocks macro headwind traps)
         if out.get("decision") in ("BUY", "SELL"):
             bar_ts = df.index[-1]
-            in_late_ny = bool(
-                settings.SKIP_LATE_NY_UTC
-                and bar_ts.hour >= 20
-                and (bar_ts.hour < 23 or (bar_ts.hour == 23 and bar_ts.minute < 30))
+            outside_session = not (
+                settings.TRADING_SESSION_START_HOUR_UTC <= bar_ts.hour < settings.TRADING_SESSION_END_HOUR_UTC
             )
             ema9_latest = float(ind["ema_9"].iloc[-1]) if "ema_9" in ind and ind["ema_9"].notna().iloc[-1] else None
             fighting_ema9 = bool(
@@ -198,20 +198,27 @@ def _infer_single_horizon(
                     or (out["decision"] == "BUY" and ref_price < ema9_latest)
                 )
             )
-            if in_late_ny:
+            if outside_session:
                 out["decision"] = "NO_TRADE"
                 out["tier"] = "NONE"
                 out["trade_setup"] = None
-                out.setdefault("rejection_codes", []).append("REJECTED_LATE_NY_SESSION")
+                out.setdefault("rejection_codes", []).append("REJECTED_OUTSIDE_TRADING_SESSION")
                 out.setdefault("gates", []).append({
-                    "name": "session_not_late_ny",
-                    "code": "REJECTED_LATE_NY_SESSION",
+                    "name": "active_trading_session",
+                    "code": "REJECTED_OUTSIDE_TRADING_SESSION",
                     "passed": False,
                     "value": f"{bar_ts.hour:02d}:{bar_ts.minute:02d} UTC",
-                    "threshold": "Outside 20:00–23:30 UTC",
-                    "reason": "Skipping late-NY low-liquidity drift / rollover window (20:00–23:30 UTC).",
+                    "threshold": f"{settings.TRADING_SESSION_START_HOUR_UTC:02d}:00–{settings.TRADING_SESSION_END_HOUR_UTC:02d}:00 UTC",
+                    "reason": (
+                        f"Outside active London–NY window "
+                        f"({settings.TRADING_SESSION_START_HOUR_UTC:02d}:00–{settings.TRADING_SESSION_END_HOUR_UTC:02d}:00 UTC); "
+                        "off-hours reserved for backtesting & retraining."
+                    ),
                 })
-                out["confluence"]["macro_trend_notice"] = "Skipped: Late-NY dead session / rollover window (20:00–23:30 UTC)."
+                out["confluence"]["macro_trend_notice"] = (
+                    f"Outside active session ({settings.TRADING_SESSION_START_HOUR_UTC:02d}:00–"
+                    f"{settings.TRADING_SESSION_END_HOUR_UTC:02d}:00 UTC)."
+                )
             elif fighting_ema9:
                 out["decision"] = "NO_TRADE"
                 out["tier"] = "NONE"
@@ -226,6 +233,31 @@ def _infer_single_horizon(
                     "reason": f"Blocked counter-momentum trade fighting 15m EMA-9 (${ema9_latest:.2f}).",
                 })
                 out["confluence"]["macro_trend_notice"] = f"Blocked: Fighting live 15m EMA-9 (${ema9_latest:.2f})."
+            elif settings.ENABLE_LIVE_DXY_MACRO_FILTER:
+                macro_snap = get_live_intraday_macro_snapshot()
+                macro_eval = evaluate_intraday_macro_confirmation(
+                    side=out["decision"],
+                    macro_snapshot=macro_snap,
+                )
+                out.setdefault("gates", []).append({
+                    "name": "intraday_dxy_us10y_macro",
+                    "code": "REJECTED_MACRO_HEADWIND",
+                    "passed": not macro_eval["blocked"],
+                    "value": {
+                        "dxy": macro_eval.get("dxy"),
+                        "dxy_ret_1h_pct": macro_eval.get("dxy_ret_1h_pct"),
+                        "us10y_ret_1h_pct": macro_eval.get("us10y_ret_1h_pct"),
+                        "feed_status": macro_eval.get("feed_status"),
+                    },
+                    "threshold": "No simultaneous DXY & US10Y headwind",
+                    "reason": macro_eval["reason"],
+                })
+                if macro_eval["blocked"]:
+                    out["decision"] = "NO_TRADE"
+                    out["tier"] = "NONE"
+                    out["trade_setup"] = None
+                    out.setdefault("rejection_codes", []).append("REJECTED_MACRO_HEADWIND")
+                    out["confluence"]["macro_trend_notice"] = macro_eval["reason"]
 
         out["per_model"] = hourly_forecast.get("per_model", {})
         out["ensemble_version"] = str(hourly_forecast.get("ensemble_version") or "unknown")
