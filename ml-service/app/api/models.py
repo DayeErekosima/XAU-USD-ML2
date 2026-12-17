@@ -181,14 +181,13 @@ def _infer_single_horizon(
                         }
 
         # Global execution safety guards (validated on 180d & 30d zero-lookahead):
-        # 1) Active trading window: London Open (07:00 UTC) -> 3h before NY Close (19:00 UTC)
+        # 1) Avoid OANDA daily NY rollover halt / spread blowout (21:45–23:15 UTC)
         # 2) 15m EMA-9 Anti-Fight Guard: never SELL when Close > EMA-9; never BUY when Close < EMA-9
         # 3) Live Intraday Synthetic ICE DXY + US 10Y Yield Confirmation (blocks macro headwind traps)
         if out.get("decision") in ("BUY", "SELL"):
             bar_ts = df.index[-1]
-            outside_session = not (
-                settings.TRADING_SESSION_START_HOUR_UTC <= bar_ts.hour < settings.TRADING_SESSION_END_HOUR_UTC
-            )
+            mins_utc = bar_ts.hour * 60 + bar_ts.minute
+            in_rollover = bool(settings.SKIP_NY_ROLLOVER_UTC and (21 * 60 + 45) <= mins_utc < (23 * 60 + 15))
             ema9_latest = float(ind["ema_9"].iloc[-1]) if "ema_9" in ind and ind["ema_9"].notna().iloc[-1] else None
             fighting_ema9 = bool(
                 settings.ENFORCE_15M_EMA9_ANTI_FIGHT
@@ -198,27 +197,20 @@ def _infer_single_horizon(
                     or (out["decision"] == "BUY" and ref_price < ema9_latest)
                 )
             )
-            if outside_session:
+            if in_rollover:
                 out["decision"] = "NO_TRADE"
                 out["tier"] = "NONE"
                 out["trade_setup"] = None
-                out.setdefault("rejection_codes", []).append("REJECTED_OUTSIDE_TRADING_SESSION")
+                out.setdefault("rejection_codes", []).append("REJECTED_NY_ROLLOVER_HALT")
                 out.setdefault("gates", []).append({
-                    "name": "active_trading_session",
-                    "code": "REJECTED_OUTSIDE_TRADING_SESSION",
+                    "name": "not_ny_rollover_halt",
+                    "code": "REJECTED_NY_ROLLOVER_HALT",
                     "passed": False,
                     "value": f"{bar_ts.hour:02d}:{bar_ts.minute:02d} UTC",
-                    "threshold": f"{settings.TRADING_SESSION_START_HOUR_UTC:02d}:00–{settings.TRADING_SESSION_END_HOUR_UTC:02d}:00 UTC",
-                    "reason": (
-                        f"Outside active London–NY window "
-                        f"({settings.TRADING_SESSION_START_HOUR_UTC:02d}:00–{settings.TRADING_SESSION_END_HOUR_UTC:02d}:00 UTC); "
-                        "off-hours reserved for backtesting & retraining."
-                    ),
+                    "threshold": "Outside 21:45–23:15 UTC",
+                    "reason": "Skipping daily NY rollover maintenance / spread blowout window (21:45–23:15 UTC).",
                 })
-                out["confluence"]["macro_trend_notice"] = (
-                    f"Outside active session ({settings.TRADING_SESSION_START_HOUR_UTC:02d}:00–"
-                    f"{settings.TRADING_SESSION_END_HOUR_UTC:02d}:00 UTC)."
-                )
+                out["confluence"]["macro_trend_notice"] = "Skipped: Daily NY rollover halt window (21:45–23:15 UTC)."
             elif fighting_ema9:
                 out["decision"] = "NO_TRADE"
                 out["tier"] = "NONE"

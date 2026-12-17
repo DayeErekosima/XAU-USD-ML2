@@ -29,11 +29,10 @@ class Settings(BaseSettings):
     EVENT_RISK_FAIL_CLOSED: bool = False
     # Phase 2 & 3 centralized execution & timing parameters (identical across backtest & live)
     # Demo testing: 0.53 (~7 trades/wk); Production deployment: set MIN_HOURLY_DIRECTIONAL_PROB=0.56 in .env
-    MIN_HOURLY_DIRECTIONAL_PROB: float = 0.53
+    MIN_HOURLY_DIRECTIONAL_PROB: float = 0.56
     MIN_EXPECTED_MOVE_USD: float = 4.0
     MAX_TARGET_DISTANCE_USD: float | None = None
-    TRADING_SESSION_START_HOUR_UTC: int = 7   # London Open (07:00 UTC)
-    TRADING_SESSION_END_HOUR_UTC: int = 19    # 3 hours before NY Close (19:00 UTC)
+    SKIP_NY_ROLLOVER_UTC: bool = True         # Avoid OANDA daily rollover halt (21:45–23:15 UTC)
     ENFORCE_15M_EMA9_ANTI_FIGHT: bool = True
     ENABLE_LIVE_DXY_MACRO_FILTER: bool = True
     OANDA_API_TOKEN: str | None = None
@@ -43,8 +42,8 @@ class Settings(BaseSettings):
     MIN_REMAINING_MOVE_ATR_1H: float = 0.40
     MAX_SPREAD_TO_SL_RATIO: float = 0.25
     MAX_COST_TO_REWARD_RATIO: float = 0.15
-    SKIP_SIDEWAYS: bool = False
-    SKIP_LOW_VOLATILITY: bool = False
+    SKIP_SIDEWAYS: bool = True
+    SKIP_LOW_VOLATILITY: bool = True
     SIDEWAYS_RISK_MULTIPLIER: float = 0.25
     SKIP_MTF_COUNTERTREND: bool = True
     H4_DISAGREEMENT_PROB_PENALTY: float = 0.02
