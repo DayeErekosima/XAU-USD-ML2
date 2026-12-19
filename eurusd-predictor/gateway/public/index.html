@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURUM FX — EUR/USD Institutional Quant Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'], mono: ['JetBrains Mono', 'ui-monospace', 'monospace'] },
+          colors: { obsidian: '#090D16', sidebar: '#0C111C', surface: '#111622' }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { background: #090D16; color: #F8FAFC; font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    .pf-card { background: #111622; border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; transition: border-color 0.2s ease; }
+    .pf-card:hover { border-color: rgba(255,255,255,0.10); }
+    .pf-inset { background: #0B101B; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; }
+    .pf-input { background: #090D16; border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 7px 10px; font-size: 12px; color: #F8FAFC; font-family: 'JetBrains Mono', monospace; width: 100%; outline: none; }
+    .pf-input:focus { border-color: #10B981; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #94A3B8; cursor: pointer; transition: all 0.15s ease; }
+    .nav-item:hover { color: #F8FAFC; background: rgba(255,255,255,0.04); }
+    .nav-item.active { color: #10B981; background: rgba(16,185,129,0.10); border: 1px solid rgba(16,185,129,0.22); }
+    .mo-pill { padding: 4px 8px; border-radius: 8px; font-size: 11px; font-family: 'JetBrains Mono', monospace; cursor: pointer; border: 1px solid rgba(255,255,255,0.08); background: #090D16; color: #64748B; }
+    .mo-pill.on { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.40); color: #10B981; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .pulse-dot { position: relative; display: inline-flex; width: 8px; height: 8px; border-radius: 9999px; background: #10B981; }
+    .pulse-dot::after { content: ''; position: absolute; inset: -3px; border-radius: 9999px; border: 1.5px solid #10B981; opacity: 0.5; animation: ping 1.8s cubic-bezier(0,0,0.2,1) infinite; }
+    @keyframes ping { 75%, 100% { transform: scale(1.9); opacity: 0; } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090D16; }
+    ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex bg-obsidian text-slate-100">
+
+  <!-- LEFT PULSEFOLIO + AURUM NAVIGATION SIDEBAR -->
+  <aside class="hidden lg:flex w-64 shrink-0 flex-col justify-between bg-sidebar border-r border-white/[0.06] p-4 sticky top-0 h-screen">
+    <div class="space-y-5">
+      <div class="flex items-center gap-2.5 px-2 pt-1">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg class="w-4 h-4 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+        </div>
+        <div>
+          <div class="text-sm font-bold tracking-tight text-white">AURUM <span class="text-emerald-400">FX</span></div>
+          <div class="text-[10px] text-slate-500 font-mono">EUR/USD · QUANT SUITE</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Terminal</div>
+        <nav class="space-y-1">
+          <button data-view="dashboard" class="nav-item active w-full text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>Dashboard</span>
+          </button>
+          <button data-view="predictions" class="nav-item w-full text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4z"/><path d="M4 14h16M7 18h10M10 22h4"/></svg>
+            <span>AI Predictions</span>
+            <span class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300">ML</span>
+          </button>
+          <button data-view="technicals" class="nav-item w-full text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg>
+            <span>Technical Analytics</span>
+          </button>
+          <button data-view="backtest" class="nav-item w-full text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>Backtesting Engine</span>
+            <span class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">OOS</span>
+          </button>
+        </nav>
+      </div>
+
+      <div>
+        <div class="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Research &amp; Ops</div>
+        <nav class="space-y-1">
+          <button data-view="macro" class="nav-item w-full text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18"/></svg>
+            <span>Macro Pillars</span>
+            <span class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-slate-400">6</span>
+          </button>
+          <button data-view="workbench" class="nav-item w-full text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <span>ML Workbench</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="rounded-2xl p-4 bg-gradient-to-b from-indigo-500/15 via-slate-900/80 to-slate-950 border border-indigo-400/20 space-y-2">
+      <div class="flex items-center gap-2">
+        <div class="w-6 h-6 rounded-lg bg-indigo-500/25 flex items-center justify-center text-indigo-300 text-xs font-bold">⚡</div>
+        <span class="text-xs font-semibold text-white">TCN-GRU Champion</span>
+      </div>
+      <div id="sideVersion" class="text-[11px] font-mono text-slate-400 truncate">macro_v2026...</div>
+      <div id="sideOos" class="text-[11px] font-mono text-emerald-400 font-semibold">PF 2.64 · DD 1.9% · Sh 1.51</div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 min-w-0 p-5 lg:p-7 space-y-5 max-w-[1560px] mx-auto w-full">
+
+    <!-- TOP HEADER BAR -->
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div id="pageEyebrow" class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">MACRO SWING OVERVIEW</div>
+        <h1 id="pageTitle" class="text-2xl font-bold tracking-tight text-white mt-0.5">EUR/USD Terminal</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface border border-white/[0.06] text-xs font-medium text-slate-300">
+          <span class="pulse-dot"></span><span>Live</span>
+          <span id="lastUpdate" class="font-mono text-[11px] text-slate-500">—</span>
+        </div>
+        <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-surface border border-white/[0.06]">
+          <span id="autoLabel" class="text-xs font-medium text-slate-400">Auto OFF</span>
+          <button id="autoToggle" class="w-11 h-6 rounded-full bg-slate-700 p-0.5 transition-colors cursor-pointer">
+            <div id="autoKnob" class="w-5 h-5 rounded-full bg-white shadow transition-transform"></div>
+          </button>
+        </div>
+        <button id="refreshBtn" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold shadow-lg shadow-emerald-500/15 cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span>Refresh Live</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================== 1. DASHBOARD VIEW ===================== -->
+    <section id="view-dashboard" class="space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="pf-card p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between"><span class="text-xs font-medium text-slate-400">OANDA Practice NAV</span><span class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] text-slate-400">DEMO</span></div>
+          <div class="flex items-end justify-between mt-3">
+            <div><div id="kpiNav" class="text-2xl font-bold font-mono tabular text-white">—</div><div id="kpiPl" class="text-xs font-mono text-slate-400 mt-1.5">Open P&amp;L: —</div></div>
+            <div class="flex items-end gap-1 h-10 opacity-85"><span class="w-1.5 h-3 rounded-t bg-emerald-500/25"></span><span class="w-1.5 h-4 rounded-t bg-emerald-500/35"></span><span class="w-1.5 h-5 rounded-t bg-emerald-500/45"></span><span class="w-1.5 h-4 rounded-t bg-emerald-500/40"></span><span class="w-1.5 h-6 rounded-t bg-emerald-500/55"></span><span class="w-1.5 h-7 rounded-t bg-emerald-500/70"></span><span class="w-1.5 h-6 rounded-t bg-emerald-500/65"></span><span class="w-1.5 h-8 rounded-t bg-emerald-500/85"></span><span class="w-1.5 h-10 rounded-t bg-emerald-400"></span></div>
+          </div>
+        </div>
+        <div class="pf-card p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between"><span class="text-xs font-medium text-slate-400">20D Macro-Swing Signal</span><span id="kpiDecPill" class="px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-800 text-slate-300">NO_TRADE</span></div>
+          <div class="mt-3 flex items-baseline gap-3"><div id="kpiOddsBig" class="text-2xl font-bold font-mono tabular text-white">—</div><span id="kpiDirBadge" class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-white/5 text-slate-300">—</span></div>
+          <div id="kpiSizeLine" class="text-xs font-mono text-slate-400 mt-1.5">5-Gate Multiplier: —</div>
+        </div>
+        <div class="pf-card p-5 flex flex-col justify-between divide-y divide-white/[0.06]">
+          <div class="pb-2.5 flex items-center justify-between"><div><div class="text-[11px] text-slate-400">Active EUR/USD Position</div><div id="kpiPos" class="text-sm font-semibold font-mono text-white mt-0.5">Flat</div></div><span class="text-[10px] font-mono px-2 py-1 rounded-lg bg-white/[0.04] text-slate-400">MAX 2</span></div>
+          <div class="pt-2.5 flex items-center justify-between"><div><div class="text-[11px] text-slate-400">Macro 4-Pillar Votes</div><div id="kpiMacroVotes" class="text-sm font-semibold font-mono text-slate-200 mt-0.5">—</div></div><div id="kpiVixPill" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400">VIX —</div></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div class="xl:col-span-8 pf-card p-5 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center font-bold text-indigo-300 text-sm">€</div>
+              <div>
+                <div class="flex items-center gap-2"><span class="font-bold text-base text-white">EUR/USD</span><span class="text-[11px] font-mono text-slate-500">SPOT FX</span></div>
+                <div class="flex items-center gap-2 mt-0.5"><span id="livePx" class="font-mono text-lg font-bold tabular text-white">—</span><span id="liveChg" class="text-xs font-mono px-1.5 py-0.5 rounded bg-white/5 text-slate-400">—</span></div>
+              </div>
+            </div>
+            <div class="hidden md:flex items-center gap-3 text-[11px] font-mono text-slate-400 bg-obsidian px-3 py-1.5 rounded-xl border border-white/[0.05]">
+              <span>O <b id="hudO" class="text-slate-200">—</b></span><span>H <b id="hudH" class="text-emerald-400">—</b></span><span>L <b id="hudL" class="text-rose-400">—</b></span><span>C <b id="hudC" class="text-white">—</b></span><span>EMA9 <b id="hudE" class="text-amber-400">—</b></span>
+            </div>
+            <div class="flex gap-1 bg-obsidian p-1 rounded-xl border border-white/[0.06]">
+              <button data-tf="15min" class="tf-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-white/10 text-white">15m</button>
+              <button data-tf="1h" class="tf-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-slate-400 hover:text-white">1H</button>
+              <button data-tf="4h" class="tf-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-slate-400 hover:text-white">4H</button>
+              <button data-tf="1d" class="tf-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-slate-400 hover:text-white">1D</button>
+            </div>
+          </div>
+          <div id="chart" class="w-full rounded-xl overflow-hidden" style="height: 460px;"></div>
+        </div>
+
+        <div class="xl:col-span-4 pf-card p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div><h2 class="text-sm font-semibold text-white">Model Summary</h2><p class="text-[11px] text-slate-500">Multi-timeframe &amp; 5-gate sizing</p></div>
+              <span id="decBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-800 text-slate-300">NO_TRADE</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 font-mono text-center">
+              <div id="box15m" class="p-2.5 rounded-xl bg-obsidian border border-white/5"><div class="text-[10px] text-slate-400">15m</div><div class="text-xs font-bold mt-1">—</div></div>
+              <div id="box1h" class="p-2.5 rounded-xl bg-obsidian border border-white/5"><div class="text-[10px] text-slate-400">1H</div><div class="text-xs font-bold mt-1">—</div></div>
+              <div id="box4h" class="p-2.5 rounded-xl bg-obsidian border border-white/5"><div class="text-[10px] text-slate-400">4H</div><div class="text-xs font-bold mt-1">—</div></div>
+              <div id="box1d" class="p-2.5 rounded-xl bg-obsidian border border-white/5"><div class="text-[10px] text-slate-400">1D</div><div class="text-xs font-bold mt-1">—</div></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 font-mono">
+              <div class="pf-inset p-3"><div class="text-[10px] text-slate-400">20D Target</div><div id="valTarget" class="text-xs font-bold text-purple-400 mt-1 tabular">—</div><div id="valExpPips" class="text-[10px] text-slate-500 mt-0.5">—</div></div>
+              <div class="pf-inset p-3"><div class="text-[10px] text-slate-400">Take Profit</div><div id="valTp" class="text-xs font-bold text-emerald-400 mt-1 tabular">—</div><div class="text-[10px] text-slate-500 mt-0.5">3.0× ATR</div></div>
+              <div class="pf-inset p-3"><div class="text-[10px] text-slate-400">Stop Loss</div><div id="valSl" class="text-xs font-bold text-rose-400 mt-1 tabular">—</div><div class="text-[10px] text-slate-500 mt-0.5">2.0× ATR</div></div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-[11px]"><span class="font-semibold text-slate-300">5-Gate Fundamental &amp; MTF Stack</span><span id="gateMultPill" class="font-mono text-emerald-400 font-semibold">1.0×</span></div>
+              <div id="gatesList" class="space-y-1.5 text-xs font-mono"></div>
+            </div>
+          </div>
+          <div class="pf-inset p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]"><span class="text-slate-400 font-semibold">6-Yr Unseen Walk-Forward</span><span class="text-[10px] font-mono text-emerald-400">2021–2026</span></div>
+            <div id="btSummary" class="text-xs font-mono text-slate-200">Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pf-card p-5">
+        <div class="flex items-center justify-between mb-3.5">
+          <div><h3 class="text-sm font-semibold text-white">Live EUR/USD Macro Fundamentals</h3><p class="text-[11px] text-slate-500">Strictly lagged institutional feeds driving the 18-feature TCN-GRU model</p></div>
+          <span id="macroLiveStrip" class="text-xs font-mono text-slate-400">—</span>
+        </div>
+        <div id="macroGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. AI PREDICTIONS & DIAGNOSTICS VIEW ===================== -->
+    <section id="view-predictions" class="hidden space-y-5">
+      <!-- Filter Bar -->
+      <div class="pf-card p-4 flex flex-wrap items-end gap-4">
+        <div class="w-40">
+          <label class="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">Model Architecture</label>
+          <select id="diagModel" class="pf-input"><option value="tcn_gru">TCN-GRU (Champion)</option><option value="hybrid">Hybrid (Tab + TCN-GRU)</option><option value="tabular">Tabular (Log + LGBM)</option></select>
+        </div>
+        <div class="w-44">
+          <label class="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">Confidence Cutoff: <span id="diagConfVal" class="text-emerald-400">55%</span></label>
+          <input id="diagConf" type="range" min="0.50" max="0.64" step="0.01" value="0.55" class="w-full accent-emerald-400" />
+        </div>
+        <div class="w-36"><label class="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">Start Date</label><input id="diagStart" type="date" value="2021-01-01" class="pf-input" /></div>
+        <div class="w-36"><label class="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">End Date</label><input id="diagEnd" type="date" value="2026-12-18" class="pf-input" /></div>
+        <button id="diagRunBtn" class="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-white text-xs font-semibold cursor-pointer">Update Diagnostics</button>
+      </div>
+
+      <!-- 8 Classification Metrics Strip (FPR, FNR, Recall, Precision, AUC, LogLoss, etc.) -->
+      <div id="diagMetricsGrid" class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3"></div>
+
+      <!-- Dual Plot: Price + Predicted Signals (Top) & Probability Curve (Bottom) + Confusion Matrix -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div class="xl:col-span-8 pf-card p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div><h3 class="text-sm font-semibold text-white">Model Predictions vs. Actual EUR/USD Price (Unseen OOS)</h3><p class="text-[11px] text-slate-500">Top: Actual Spot Price with Correct (Green) / Wrong (Red) signal dots · Bottom: Predicted Bullish Probability (%)</p></div>
+          </div>
+          <div id="diagPriceChart" class="w-full rounded-xl overflow-hidden" style="height: 260px;"></div>
+          <div id="diagProbChart" class="w-full rounded-xl overflow-hidden" style="height: 180px;"></div>
+        </div>
+
+        <div class="xl:col-span-4 space-y-5">
+          <!-- 2x2 Confusion Matrix -->
+          <div class="pf-card p-5 space-y-3">
+            <h3 class="text-sm font-semibold text-white">Confusion Matrix (Active Signals)</h3>
+            <div class="grid grid-cols-2 gap-2.5 font-mono text-center">
+              <div class="p-4 rounded-xl bg-emerald-500/12 border border-emerald-500/30"><div class="text-[10px] text-emerald-300">TRUE POSITIVE (TP)</div><div id="cmTp" class="text-2xl font-bold text-emerald-400 mt-1">—</div><div class="text-[10px] text-slate-400 mt-0.5">Pred UP · Actual UP</div></div>
+              <div class="p-4 rounded-xl bg-rose-500/12 border border-rose-500/30"><div class="text-[10px] text-rose-300">FALSE POSITIVE (FP)</div><div id="cmFp" class="text-2xl font-bold text-rose-400 mt-1">—</div><div class="text-[10px] text-slate-400 mt-0.5">Pred UP · Actual DN</div></div>
+              <div class="p-4 rounded-xl bg-amber-500/12 border border-amber-500/30"><div class="text-[10px] text-amber-300">FALSE NEGATIVE (FN)</div><div id="cmFn" class="text-2xl font-bold text-amber-400 mt-1">—</div><div class="text-[10px] text-slate-400 mt-0.5">Pred DN · Actual UP</div></div>
+              <div class="p-4 rounded-xl bg-emerald-500/12 border border-emerald-500/30"><div class="text-[10px] text-emerald-300">TRUE NEGATIVE (TN)</div><div id="cmTn" class="text-2xl font-bold text-emerald-400 mt-1">—</div><div class="text-[10px] text-slate-400 mt-0.5">Pred DN · Actual DN</div></div>
+            </div>
+          </div>
+
+          <!-- Calibration Reliability Bars -->
+          <div class="pf-card p-5 space-y-2.5">
+            <h3 class="text-sm font-semibold text-white">Probability Calibration (Pred vs Actual UP%)</h3>
+            <div id="calibBars" class="space-y-2 text-xs font-mono"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Threshold Sensitivity Table -->
+      <div class="pf-card p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-white">Confidence Threshold Sensitivity (FPR / FNR / Precision / Recall Trade-Off)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left font-mono text-xs">
+            <thead class="text-slate-500 border-b border-white/[0.06]">
+              <tr><th class="py-2 pr-4">Threshold</th><th class="py-2 px-2">Samples</th><th class="py-2 px-2">Coverage</th><th class="py-2 px-2">Accuracy</th><th class="py-2 px-2">Precision</th><th class="py-2 px-2">Recall (TPR)</th><th class="py-2 px-2">FPR</th><th class="py-2 pl-2">FNR</th></tr>
+            </thead>
+            <tbody id="sweepTable" class="divide-y divide-white/[0.04] text-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 3. TECHNICAL ANALYTICS VIEW ===================== -->
+    <section id="view-technicals" class="hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="techIndGrid"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 pf-card p-5 space-y-3">
+          <h3 class="text-sm font-semibold text-white">Multi-Timeframe EMA 20/50 Alignment</h3>
+          <div id="techMtfTable" class="space-y-2 font-mono text-xs"></div>
+        </div>
+        <div class="lg:col-span-7 pf-card p-5 space-y-3">
+          <h3 class="text-sm font-semibold text-white">Live Institutional Supply / Demand &amp; Handle Zones</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left font-mono text-xs">
+              <thead class="text-slate-500 border-b border-white/[0.06]"><tr><th class="py-2 pr-4">Zone</th><th class="py-2 px-2">Price Level</th><th class="py-2 pl-2">Distance From Spot</th></tr></thead>
+              <tbody id="techZonesTable" class="divide-y divide-white/[0.04] text-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 4. UNIFIED BACKTESTING & LIVE REPLAY ENGINE ===================== -->
+    <section id="view-backtest" class="hidden space-y-4">
+      <!-- Top Controls: Cutoff Date & Execution Assumptions -->
+      <div class="pf-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">EUR/USD Out-of-Sample Backtesting Engine</h2>
+            <p class="text-xs text-slate-400">Independent pre-2025 TCN-GRU model (`&lt;= 2024-12-31`) · Future candles stay hidden during playback · Bid/Ask, slippage &amp; swap simulated.</p>
+          </div>
+          <div class="flex items-center gap-2 font-mono text-xs">
+            <span class="px-3 py-1.5 rounded-xl bg-obsidian border border-white/[0.06] text-emerald-400 font-bold" id="btSimClock">2025-01-01 00:00 UTC</span>
+            <button id="btRunBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-lg shadow-emerald-500/20 cursor-pointer">Load Simulation</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-2.5">
+          <div><label class="text-[10px] uppercase text-slate-400 block mb-1">Start Date</label><input id="btStart" type="date" value="2025-01-01" class="pf-input" /></div>
+          <div><label class="text-[10px] uppercase text-emerald-400 font-semibold block mb-1">Data Cutoff Date ✂</label><input id="btCutoff" type="date" value="2026-12-19" class="pf-input border-emerald-500/40" /></div>
+          <div><label class="text-[10px] uppercase text-slate-400 block mb-1">Spread (Pips)</label><input id="btSpread" type="number" step="0.1" min="0" max="5" value="1.2" class="pf-input" /></div>
+          <div><label class="text-[10px] uppercase text-slate-400 block mb-1">Slippage (Pips)</label><input id="btSlip" type="number" step="0.1" min="0" max="3" value="0.3" class="pf-input" /></div>
+          <div><label class="text-[10px] uppercase text-slate-400 block mb-1">Risk / Trade (%)</label><input id="btRisk" type="number" step="0.25" min="0.25" max="5" value="1.0" class="pf-input" /></div>
+          <div><label class="text-[10px] uppercase text-slate-400 block mb-1">Latency (4H Bars)</label><select id="btLat" class="pf-input"><option value="0" selected>0 (Immediate)</option><option value="1">1 (+4H Delay)</option></select></div>
+        </div>
+
+        <!-- Playback Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/[0.06]">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="rpPlay" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer">▶ Play</button>
+            <button id="rpPause" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-300 text-xs font-semibold cursor-pointer">⏸ Pause</button>
+            <button id="rpStep" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold cursor-pointer">⏭ Step +1</button>
+            <button id="rpEnd" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-indigo-300 text-xs font-semibold cursor-pointer">⏩ Show Full Result</button>
+            <button id="rpReset" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 text-xs font-semibold cursor-pointer">↺ Reset</button>
+            <span id="rpStepTxt" class="text-[11px] font-mono text-slate-500 ml-1">Step 0 / 0</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="text-[11px] font-mono text-slate-400 mr-1">Speed:</span>
+            <button data-spd="1" class="mo-pill rp-spd">1x</button>
+            <button data-spd="2" class="mo-pill rp-spd">2x</button>
+            <button data-spd="5" class="mo-pill rp-spd on">5x</button>
+            <button data-spd="10" class="mo-pill rp-spd">10x</button>
+            <button data-spd="25" class="mo-pill rp-spd">25x</button>
+            <button data-spd="50" class="mo-pill rp-spd">50x</button>
+            <button data-spd="100" class="mo-pill rp-spd">100x</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Backtest KPI Strip -->
+      <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 font-mono">
+        <div class="pf-card p-3.5"><div class="text-[10px] uppercase text-slate-400">Balance</div><div id="rpBal" class="text-base font-bold text-white mt-1 tabular">$10,000.00</div></div>
+        <div class="pf-card p-3.5"><div class="text-[10px] uppercase text-slate-400">Equity</div><div id="rpEq" class="text-base font-bold text-emerald-400 mt-1 tabular">$10,000.00</div></div>
+        <div class="pf-card p-3.5"><div class="text-[10px] uppercase text-slate-400">Net Return</div><div id="rpRet" class="text-base font-bold text-white mt-1 tabular">+0.00%</div></div>
+        <div class="pf-card p-3.5"><div class="text-[10px] uppercase text-slate-400">Trades (W/L)</div><div id="rpTrd" class="text-base font-bold text-white mt-1 tabular">0 (0/0)</div></div>
+        <div class="pf-card p-3.5"><div class="text-[10px] uppercase text-slate-400">Win Rate</div><div id="rpWR" class="text-base font-bold text-emerald-400 mt-1 tabular">—</div></div>
+        <div class="pf-card p-3.5"><div class="text-[10px] uppercase text-slate-400">Profit Factor</div><div id="rpPF" class="text-base font-bold text-emerald-400 mt-1 tabular">—</div></div>
+        <div class="pf-card p-3.5"><div class="text-[10px] uppercase text-slate-400">Max Drawdown</div><div id="rpDD" class="text-base font-bold text-rose-400 mt-1 tabular">0.00%</div></div>
+      </div>
+
+      <!-- MAIN 2-COLUMN REPLAY WORKSPACE: CHART (8) + RIGHT MODEL & P&L BAR (4) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div class="xl:col-span-8 pf-card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+            <div class="flex items-center gap-3">
+              <span class="font-bold text-white text-sm">EUR/USD (4H Live Replay)</span>
+              <span id="rpPx" class="text-emerald-400 font-bold text-sm">—</span>
+              <span id="rpBidAsk" class="text-slate-400">Bid — / Ask —</span>
+            </div>
+            <span id="rpPosBadge" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">Position: FLAT</span>
+          </div>
+          <div id="btPriceChart" class="w-full rounded-xl overflow-hidden" style="height: 390px;"></div>
+          <div id="btEqChart" class="w-full rounded-xl overflow-hidden" style="height: 115px;"></div>
+        </div>
+
+        <!-- RIGHT BAR: CONFIDENCE SCORE, PROFIT/LOSS, BULLISH/BEARISH PREDICTION, PREDICTED PRICE + FEED -->
+        <div class="xl:col-span-4 pf-card p-4 flex flex-col space-y-3" style="height: 575px;">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-white">Live Model &amp; P&amp;L Monitor</h3>
+            <span id="rpDecBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-300">HOLD</span>
+          </div>
+
+          <!-- Requested 4 Key Right-Bar Readouts -->
+          <div class="grid grid-cols-2 gap-2.5 font-mono">
+            <div class="pf-inset p-3">
+              <div class="text-[10px] uppercase text-slate-400">Prediction</div>
+              <div id="rpDir" class="text-base font-bold text-slate-200 mt-1">—</div>
+              <div id="rpExpPips" class="text-[10px] text-slate-500 mt-0.5">—</div>
+            </div>
+            <div class="pf-inset p-3">
+              <div class="text-[10px] uppercase text-slate-400">Confidence Score</div>
+              <div id="rpConf" class="text-base font-bold text-sky-400 mt-1 tabular">—</div>
+              <div id="rpSizeMult" class="text-[10px] text-slate-500 mt-0.5">Size: —</div>
+            </div>
+            <div class="pf-inset p-3">
+              <div class="text-[10px] uppercase text-slate-400">Predicted Price</div>
+              <div id="rpPredPx" class="text-base font-bold text-purple-400 mt-1 tabular">—</div>
+              <div id="rpCurrPxSub" class="text-[10px] text-slate-500 mt-0.5">Spot: —</div>
+            </div>
+            <div class="pf-inset p-3">
+              <div class="text-[10px] uppercase text-slate-400">Profit / Loss</div>
+              <div id="rpNetPnl" class="text-base font-bold text-emerald-400 mt-1 tabular">$0.00</div>
+              <div id="rpOpenPnl" class="text-[10px] text-slate-500 mt-0.5">Open: $0.00</div>
+            </div>
+          </div>
+
+          <!-- Chronological Activity Feed -->
+          <div class="flex items-center justify-between pt-1 border-t border-white/[0.06]">
+            <span class="text-[11px] font-semibold text-slate-300">Activity Feed</span>
+            <span id="rpFeedCnt" class="text-[10px] font-mono text-slate-500">0 events</span>
+          </div>
+          <div id="rpFeed" class="flex-1 overflow-y-auto space-y-1.5 font-mono text-[11px] pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Decision Inspector + Simulated Trade Ledger -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div class="xl:col-span-5 pf-card p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-white">Decision Inspector (Click Any Step)</h3>
+            <div class="flex gap-1"><button data-flt="ALL" class="mo-pill on rp-flt">All</button><button data-flt="TRADES" class="mo-pill rp-flt">Trades</button><button data-flt="HOLD" class="mo-pill rp-flt">HOLD</button></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div id="rpDecList" class="max-h-64 overflow-y-auto pf-inset p-2 space-y-1 font-mono text-[11px]"></div>
+            <div id="rpDecDetail" class="max-h-64 overflow-y-auto pf-inset p-2.5 font-mono text-[11px] text-slate-400">Select a step to inspect features, gates &amp; risk validation.</div>
+          </div>
+        </div>
+        <div class="xl:col-span-7 pf-card p-5 space-y-3">
+          <div class="flex items-center justify-between"><h3 class="text-sm font-semibold text-white">Simulated Trade Ledger</h3><span id="btTradeCount" class="text-xs font-mono text-slate-400">—</span></div>
+          <div class="overflow-x-auto max-h-64 overflow-y-auto">
+            <table class="w-full text-left font-mono text-xs">
+              <thead class="text-slate-500 border-b border-white/[0.06] sticky top-0 bg-surface">
+                <tr><th class="py-2 pr-2">Entry</th><th class="py-2 px-2">Exit</th><th class="py-2 px-2">Side</th><th class="py-2 px-2">Conf</th><th class="py-2 px-2">Entry Px</th><th class="py-2 px-2">Exit Px</th><th class="py-2 px-2">Pips</th><th class="py-2 px-2">Net P&amp;L</th><th class="py-2 pl-2">Reason</th></tr>
+              </thead>
+              <tbody id="btLedgerBody" class="divide-y divide-white/[0.04] text-slate-300"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 5. MACRO PILLARS VIEW ===================== -->
+    <section id="view-macro" class="hidden space-y-5">
+      <div class="pf-card p-6 space-y-4">
+        <h2 class="text-base font-bold text-white">EUR/USD 6-Pillar Fundamental Breakdown</h2>
+        <p class="text-xs text-slate-400">Strictly causal alignment: Daily +1 trading day lag · Weekly CFTC COT aligned Monday after Friday 15:30 ET release · Monthly CPI/HICP +45d lag.</p>
+        <div id="macroDetailGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ===================== 6. ML WORKBENCH VIEW ===================== -->
+    <section id="view-workbench" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 pf-card p-6 space-y-4">
+          <h2 class="text-base font-bold text-white">6-Year Unseen Walk-Forward Benchmark (2021–2026)</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left font-mono text-xs">
+              <thead class="text-slate-500 border-b border-white/[0.06]">
+                <tr><th class="py-2.5 pr-4">Model</th><th class="py-2.5 px-2">Trades</th><th class="py-2.5 px-2">WR</th><th class="py-2.5 px-2">PF</th><th class="py-2.5 px-2">Avg Pips</th><th class="py-2.5 px-2">6y Return</th><th class="py-2.5 px-2">Max DD</th><th class="py-2.5 pl-2">Sharpe</th></tr>
+              </thead>
+              <tbody id="wbTableBody" class="divide-y divide-white/[0.04] text-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="lg:col-span-5 pf-card p-6 space-y-3">
+          <h2 class="text-base font-bold text-white">ML Workbench CLI Commands</h2>
+          <div class="space-y-2 font-mono text-[11px]">
+            <div class="pf-inset p-3"><div class="text-slate-500 mb-1"># Refresh OANDA + 6 Fundamentals</div><code class="text-emerald-300">python -m app.ml.workbench refresh</code></div>
+            <div class="pf-inset p-3"><div class="text-slate-500 mb-1"># Train Versioned Champion</div><code class="text-emerald-300">python -m app.ml.workbench train --mode tcn_gru</code></div>
+            <div class="pf-inset p-3"><div class="text-slate-500 mb-1"># Warm-Start Fine-Tune (Auto-Promote if Better)</div><code class="text-emerald-300">python -m app.ml.workbench finetune --years 4 --lr 0.0003</code></div>
+            <div class="pf-inset p-3"><div class="text-slate-500 mb-1"># Walk-Forward Optimize Gates &amp; Promote</div><code class="text-emerald-300">python -m app.ml.workbench optimize --promote</code></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentTf = "15min", autoEnabled = false, activePriceLines = [];
+
+    // Helper: create LightweightCharts instance
+    function makeChart(el, height) {
+      const ch = LightweightCharts.createChart(el, {
+        width: Math.max(el.clientWidth, 300), height,
+        layout: { background: { color: "#0B101B" }, textColor: "#94A3B8", fontFamily: "JetBrains Mono, monospace", fontSize: 11 },
+        grid: { vertLines: { color: "rgba(255,255,255,0.035)" }, horzLines: { color: "rgba(255,255,255,0.035)" } },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        timeScale: { timeVisible: true, borderColor: "rgba(255,255,255,0.06)" },
+        rightPriceScale: { borderColor: "rgba(255,255,255,0.06)" },
+      });
+      new ResizeObserver(() => { if (el.clientWidth > 0) ch.applyOptions({ width: el.clientWidth }); }).observe(el);
+      return ch;
+    }
+
+    // 1. Live Dashboard Chart
+    const chart = makeChart(document.getElementById("chart"), 460);
+    const candleSeries = chart.addCandlestickSeries({ upColor: "#10B981", downColor: "#F43F5E", borderVisible: false, wickUpColor: "#10B981", wickDownColor: "#F43F5E", priceFormat: { type: "price", precision: 5, minMove: 0.00001 } });
+    const emaSeries = chart.addLineSeries({ color: "#F59E0B", lineWidth: 1.5, priceLineVisible: false, crosshairMarkerVisible: false });
+    const volSeries = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "" });
+    volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+    chart.subscribeCrosshairMove(param => {
+      if (!param.time) return;
+      const c = param.seriesData.get(candleSeries), e = param.seriesData.get(emaSeries);
+      if (c) { document.getElementById("hudO").textContent = c.open.toFixed(5); document.getElementById("hudH").textContent = c.high.toFixed(5); document.getElementById("hudL").textContent = c.low.toFixed(5); document.getElementById("hudC").textContent = c.close.toFixed(5); }
+      if (e) document.getElementById("hudE").textContent = e.value.toFixed(5);
+    });
+
+    // 2. Diagnostics Charts (lazy init on tab open)
+    let diagPriceChart = null, diagPriceSeries = null, diagProbChart = null, diagProbSeries = null;
+    // 3. Backtest Charts (lazy init on tab open)
+    let btPriceChart = null, btCandleSeries = null, btEqChart = null, btEqSeries = null;
+
+    const titles = {
+      dashboard: ["MACRO SWING OVERVIEW", "EUR/USD Terminal"],
+      predictions: ["AI MODEL DIAGNOSTICS", "Predictions · FPR / FNR / Recall / AUC"],
+      technicals: ["INSTITUTIONAL TECHNICALS", "Technical Analytics & S/D Zones"],
+      backtest: ["INTERACTIVE REPLAY ENGINE", "Backtesting & Time-Cutoff Simulator"],
+      macro: ["FUNDAMENTAL REGIME", "6-Pillar Macro Breakdown"],
+      workbench: ["MODEL OPS & OPTIMIZATION", "ML Workbench"],
+    };
+
+    document.querySelectorAll(".nav-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const v = btn.dataset.view;
+        document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        Object.keys(titles).forEach(k => document.getElementById(`view-${k}`).classList.toggle("hidden", k !== v));
+        document.getElementById("pageEyebrow").textContent = titles[v][0];
+        document.getElementById("pageTitle").textContent = titles[v][1];
+        if (v === "predictions") loadDiagnostics();
+        if (v === "technicals") loadTechnicals();
+        if (v === "backtest" && !btPriceChart) runInteractiveBacktest();
+      });
+    });
+
+    function setBox(id, dir) {
+      const el = document.getElementById(id), val = el.querySelector("div:last-child"), d = (dir || "NEUTRAL").toUpperCase();
+      val.textContent = d === "BULLISH" ? "UP" : d === "BEARISH" ? "DOWN" : "FLAT";
+      el.className = "p-2.5 rounded-xl border " + (d === "BULLISH" ? "bg-emerald-500/12 border-emerald-500/35 text-emerald-400" : d === "BEARISH" ? "bg-rose-500/12 border-rose-500/35 text-rose-400" : "bg-obsidian border-white/5 text-slate-400");
+    }
+    function pillStyle(st) {
+      const s = String(st || "");
+      if (s.includes("BLOCK")) return "bg-rose-500/15 text-rose-400 border-rose-500/30";
+      if (s.includes("BOOST") || s.includes("PASS") || s.includes("FULL")) return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+      if (s.includes("HALF") || s.includes("TILT")) return "bg-amber-500/15 text-amber-300 border-amber-500/30";
+      return "bg-white/5 text-slate-300 border-white/10";
+    }
+
+    async function loadAll(refresh = false) {
+      const [cRes, pRes, eRes, mRes, bRes] = await Promise.all([
+        fetch(`/api/candles?timeframe=${currentTf}&limit=260`).then(r => r.json()).catch(() => null),
+        fetch(`/api/predictions/latest${refresh ? "?refresh=true" : ""}`).then(r => r.json()).catch(() => null),
+        fetch("/api/execution/status").then(r => r.json()).catch(() => null),
+        fetch("/api/macro/live").then(r => r.json()).catch(() => null),
+        fetch("/api/backtest/summary").then(r => r.json()).catch(() => null),
+      ]);
+      document.getElementById("lastUpdate").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+      if (cRes?.ok && cRes.data?.length) {
+        candleSeries.setData(cRes.data.map(d => ({ time: d.time, open: d.open, high: d.high, low: d.low, close: d.close })));
+        emaSeries.setData(cRes.data.filter(d => d.ema9 != null).map(d => ({ time: d.time, value: d.ema9 })));
+        volSeries.setData(cRes.data.map(d => ({ time: d.time, value: d.volume || 0, color: d.close >= d.open ? "rgba(16,185,129,0.22)" : "rgba(244,63,94,0.22)" })));
+        const first = cRes.data[0], last = cRes.data[cRes.data.length - 1];
+        document.getElementById("livePx").textContent = last.close.toFixed(5);
+        const pct = ((last.close - first.open) / first.open) * 100;
+        const chg = document.getElementById("liveChg");
+        chg.textContent = `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+        chg.className = `text-xs font-mono px-1.5 py-0.5 rounded ${pct >= 0 ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`;
+      }
+
+      if (pRes?.ok && pRes.data) {
+        const p = pRes.data, dec = p.decision || "NO_TRADE";
+        const dCls = dec === "BUY" ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : dec === "SELL" ? "bg-rose-500/20 text-rose-400 border border-rose-500/30" : "bg-slate-800/90 text-slate-300 border border-white/10";
+        ["decBadge", "kpiDecPill"].forEach(id => { const el = document.getElementById(id); el.textContent = dec; el.className = `px-2.5 py-1 rounded-lg text-xs font-mono font-semibold ${dCls}`; });
+        document.getElementById("kpiOddsBig").textContent = p.directional_prob_pct ? `${p.directional_prob_pct}%` : "—";
+        const db = document.getElementById("kpiDirBadge"); db.textContent = p.direction || "—"; db.className = `text-xs font-mono font-semibold px-2 py-0.5 rounded ${p.direction === "BULLISH" ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`;
+        document.getElementById("kpiSizeLine").textContent = `5-Gate Multiplier: ${p.size_multiplier ?? 1.0}× · ${p.rejection_codes?.length ? p.rejection_codes[0] : "ALL GATES CLEAR"}`;
+        if (p.version) document.getElementById("sideVersion").textContent = p.version;
+        setBox("box15m", p.confluence?.m15_direction); setBox("box1h", p.confluence?.h1_direction); setBox("box4h", p.confluence?.h4_direction); setBox("box1d", p.confluence?.daily_direction);
+        document.getElementById("valTarget").textContent = p.predicted_close ? p.predicted_close.toFixed(5) : "—";
+        document.getElementById("valExpPips").textContent = p.expected_move_pips != null ? `${p.expected_move_pips > 0 ? "+" : ""}${p.expected_move_pips}p` : "—";
+        document.getElementById("valTp").textContent = p.trade_setup?.take_profit_1 ? p.trade_setup.take_profit_1.toFixed(5) : (p.predicted_close ? p.predicted_close.toFixed(5) : "—");
+        document.getElementById("valSl").textContent = p.trade_setup?.stop_loss ? p.trade_setup.stop_loss.toFixed(5) : "—";
+        document.getElementById("gateMultPill").textContent = `${p.size_multiplier ?? 1.0}× size`;
+        activePriceLines.forEach(l => candleSeries.removePriceLine(l)); activePriceLines = [];
+        if (p.predicted_close) activePriceLines.push(candleSeries.createPriceLine({ price: p.predicted_close, color: "#A855F7", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "20D Target" }));
+        if (p.trade_setup?.take_profit_1) activePriceLines.push(candleSeries.createPriceLine({ price: p.trade_setup.take_profit_1, color: "#10B981", lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: "TP" }));
+        if (p.trade_setup?.stop_loss) activePriceLines.push(candleSeries.createPriceLine({ price: p.trade_setup.stop_loss, color: "#F43F5E", lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: "SL" }));
+        if (Array.isArray(p.gates)) {
+          document.getElementById("gatesList").innerHTML = p.gates.map(g => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-obsidian border border-white/[0.04]"><div class="min-w-0 pr-2"><div class="text-[11px] font-sans font-medium text-slate-200 truncate">${g.name}</div><div class="text-[10px] text-slate-500">${g.detail}</div></div><span class="shrink-0 text-[10px] px-2 py-0.5 rounded-md border ${pillStyle(g.status)}">${g.status}</span></div>`).join("");
+        }
+        if (p.macro_pillars) {
+          const mp = p.macro_pillars;
+          const vEl = document.getElementById("kpiMacroVotes");
+          vEl.textContent = `${mp.macro_votes >= 0 ? "+" : ""}${mp.macro_votes} / 4 (${mp.macro_votes > 0 ? "EUR Bull" : mp.macro_votes < 0 ? "EUR Bear" : "Split"})`;
+          vEl.className = `text-sm font-semibold font-mono mt-0.5 ${mp.macro_votes > 0 ? "text-emerald-400" : mp.macro_votes < 0 ? "text-rose-400" : "text-slate-200"}`;
+          document.getElementById("kpiVixPill").textContent = `VIX ${mp.vix}`;
+          const cards = [
+            { name: "EU − US Inflation", val: `${mp.inflation_diff_eu_us >= 0 ? "+" : ""}${mp.inflation_diff_eu_us}%`, sub: "HICP YoY − CPI YoY", bull: mp.inflation_diff_eu_us > 0 },
+            { name: "CFTC EUR COT", val: `${mp.cot_spec_z1y >= 0 ? "+" : ""}${mp.cot_spec_z1y}σ`, sub: "1Y Spec Net Z-Score", bull: mp.cot_spec_z1y > 0 },
+            { name: "2Y Yield Spread", val: `${mp.spread_2y_z1y >= 0 ? "+" : ""}${mp.spread_2y_z1y}σ`, sub: "ECB 2Y − US 2Y Z", bull: mp.spread_2y_z1y > 0 },
+            { name: "Brent Oil (20d)", val: `${mp.brent_chg_20d_pct >= 0 ? "+" : ""}${mp.brent_chg_20d_pct}%`, sub: "Energy Terms of Trade", bull: mp.brent_chg_20d_pct < 0 },
+            { name: "STOXX / S&P (20d)", val: `${mp.eq_ratio_chg_20d_pct >= 0 ? "+" : ""}${mp.eq_ratio_chg_20d_pct}%`, sub: "Cross-Atlantic Equity", bull: mp.eq_ratio_chg_20d_pct > 0 },
+            { name: "CBOE VIX", val: `${mp.vix}`, sub: "Crisis Guard >= 28", bull: mp.vix < 28 },
+          ];
+          const html = cards.map(c => `<div class="pf-inset p-3.5"><div class="text-[11px] text-slate-400">${c.name}</div><div class="text-base font-bold font-mono mt-1.5 ${c.bull ? "text-emerald-400" : "text-rose-400"}">${c.val}</div><div class="text-[10px] text-slate-500 mt-1">${c.sub}</div></div>`).join("");
+          document.getElementById("macroGrid").innerHTML = html;
+          document.getElementById("macroDetailGrid").innerHTML = html;
+        }
+      }
+
+      if (eRes?.ok && eRes.data) {
+        autoEnabled = Boolean(eRes.data.enabled);
+        document.getElementById("autoLabel").textContent = autoEnabled ? "Auto ON" : "Auto OFF";
+        document.getElementById("autoToggle").className = `w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer ${autoEnabled ? "bg-emerald-500" : "bg-slate-700"}`;
+        document.getElementById("autoKnob").style.transform = autoEnabled ? "translateX(20px)" : "translateX(0px)";
+        const acc = eRes.data.account;
+        if (acc) {
+          const sym = acc.currency === "GBP" ? "£" : "$";
+          document.getElementById("kpiNav").textContent = `${sym}${acc.nav.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          document.getElementById("kpiPl").textContent = `Open P&L: ${acc.unrealizedPl >= 0 ? "+" : ""}${sym}${acc.unrealizedPl.toFixed(2)}`;
+          document.getElementById("kpiPos").textContent = acc.openTrades.length ? acc.openTrades.map(t => `${t.side} ${t.units}`).join(" · ") : "Flat";
+        }
+      }
+      if (mRes?.ok && mRes.data?.available) document.getElementById("macroLiveStrip").textContent = `Live USD-ex-EUR (1H): ${mRes.data.usd_ret_1h_pct >= 0 ? "+" : ""}${mRes.data.usd_ret_1h_pct}% · US 10Y: ${mRes.data.us10y_yield ?? "proxy"}%`;
+      if (bRes?.ok && bRes.data?.active) {
+        const b = bRes.data.active;
+        document.getElementById("btSummary").textContent = `${b.trades}t · WR ${b.win_rate_pct}% · PF ${b.profit_factor} · +${b.return_pct}% · DD ${b.max_dd_pct}% · Sh ${b.sharpe}`;
+        document.getElementById("sideOos").textContent = `PF ${b.profit_factor} · DD ${b.max_dd_pct}% · Sh ${b.sharpe}`;
+        if (bRes.data.all_modes) {
+          document.getElementById("wbTableBody").innerHTML = Object.entries(bRes.data.all_modes).map(([k, r]) => `<tr class="${k === bRes.data.active_mode ? "bg-emerald-500/[0.06]" : ""}"><td class="py-3 pr-4 font-semibold text-white">${k.toUpperCase()}</td><td class="py-3 px-2">${r.trades}</td><td class="py-3 px-2 text-emerald-400">${r.win_rate_pct}%</td><td class="py-3 px-2 font-bold">${r.profit_factor}</td><td class="py-3 px-2">+${r.avg_pips}p</td><td class="py-3 px-2 text-emerald-400">+${r.return_pct}%</td><td class="py-3 px-2">${r.max_dd_pct}%</td><td class="py-3 pl-2 font-bold text-emerald-400">+${r.sharpe}</td></tr>`).join("");
+        }
+      }
+    }
+
+    // ===================== AI PREDICTIONS DIAGNOSTICS LOADER =====================
+    async function loadDiagnostics() {
+      const model = document.getElementById("diagModel").value;
+      const conf = document.getElementById("diagConf").value;
+      const start = document.getElementById("diagStart").value;
+      const end = document.getElementById("diagEnd").value;
+      const res = await fetch(`/api/diagnostics/predictions?model=${model}&conf=${conf}&start_date=${start}&end_date=${end}`).then(r => r.json()).catch(() => null);
+      if (!res?.ok || !res.data?.metrics) return;
+      const d = res.data, m = d.metrics, cm = d.confusion;
+
+      const kpis = [
+        ["Accuracy", `${m.accuracy_pct}%`, m.accuracy_pct >= 55 ? "text-emerald-400" : "text-white"],
+        ["Precision", `${m.precision_pct}%`, "text-emerald-400"],
+        ["Recall (TPR)", `${m.recall_tpr_pct}%`, "text-sky-400"],
+        ["Specificity", `${m.specificity_tnr_pct}%`, "text-sky-400"],
+        ["FPR (False Pos)", `${m.fpr_pct}%`, "text-rose-400"],
+        ["FNR (False Neg)", `${m.fnr_pct}%`, "text-amber-400"],
+        ["F1-Score", `${m.f1_pct}%`, "text-purple-400"],
+        ["ROC-AUC / LL", `${m.roc_auc} / ${m.log_loss}`, "text-indigo-300"],
+      ];
+      document.getElementById("diagMetricsGrid").innerHTML = kpis.map(([k, v, cls]) => `<div class="pf-card p-3.5"><div class="text-[10px] uppercase text-slate-400">${k}</div><div class="text-base font-bold font-mono mt-1 ${cls}">${v}</div></div>`).join("");
+
+      document.getElementById("cmTp").textContent = cm.tp;
+      document.getElementById("cmFp").textContent = cm.fp;
+      document.getElementById("cmFn").textContent = cm.fn;
+      document.getElementById("cmTn").textContent = cm.tn;
+
+      document.getElementById("calibBars").innerHTML = (d.calibration || []).map(b => `
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px]"><span class="text-slate-400">Pred ${b.bin} (n=${b.count})</span><span class="text-white">Actual UP: <b>${b.actual_up_pct}%</b></span></div>
+          <div class="w-full h-2 rounded-full bg-obsidian overflow-hidden"><div class="h-full bg-purple-500 rounded-full" style="width:${Math.min(100, b.actual_up_pct)}%"></div></div>
+        </div>
+      `).join("");
+
+      document.getElementById("sweepTable").innerHTML = (d.threshold_sweep || []).map(r => `
+        <tr><td class="py-2 pr-4 font-semibold text-white">${Math.round(r.threshold*100)}%</td><td class="py-2 px-2">${r.samples}</td><td class="py-2 px-2">${r.coverage_pct}%</td><td class="py-2 px-2 text-emerald-400 font-semibold">${r.accuracy_pct}%</td><td class="py-2 px-2">${r.precision_pct}%</td><td class="py-2 px-2">${r.recall_pct}%</td><td class="py-2 px-2 text-rose-400">${r.fpr_pct}%</td><td class="py-2 pl-2 text-amber-400">${r.fnr_pct}%</td></tr>
+      `).join("");
+
+      // Dual Plot Charts
+      if (!diagPriceChart) {
+        diagPriceChart = makeChart(document.getElementById("diagPriceChart"), 260);
+        diagPriceSeries = diagPriceChart.addLineSeries({ color: "#E2E8F0", lineWidth: 2, priceFormat: { type: "price", precision: 5, minMove: 0.00001 } });
+        diagProbChart = makeChart(document.getElementById("diagProbChart"), 180);
+        diagProbSeries = diagProbChart.addAreaSeries({ lineColor: "#A855F7", topColor: "rgba(168,85,247,0.28)", bottomColor: "rgba(168,85,247,0.0)", lineWidth: 1.5 });
+        diagProbSeries.createPriceLine({ price: 50, color: "#64748B", lineWidth: 1, lineStyle: 2, title: "50%" });
+      }
+      diagPriceSeries.setData(d.series.map(s => ({ time: s.time, value: s.close })));
+      // Sample markers every 8 active days so plot stays crisp & legible
+      const mk = [];
+      d.series.forEach((s, idx) => {
+        if (s.active && idx % 8 === 0) {
+          mk.push({ time: s.time, position: s.prob_up >= 50 ? "belowBar" : "aboveBar", color: s.correct ? "#10B981" : "#F43F5E", shape: "circle", size: 0.6 });
+        }
+      });
+      diagPriceSeries.setMarkers(mk);
+      diagProbSeries.setData(d.series.map(s => ({ time: s.time, value: s.prob_up })));
+      diagPriceChart.timeScale().fitContent();
+      diagProbChart.timeScale().fitContent();
+    }
+
+    // ===================== TECHNICAL ANALYTICS LOADER =====================
+    async function loadTechnicals() {
+      const res = await fetch("/api/analytics/technicals").then(r => r.json()).catch(() => null);
+      if (!res?.ok || !res.data) return;
+      const d = res.data;
+      document.getElementById("techIndGrid").innerHTML = d.institutional_indicators.map(x => `
+        <div class="pf-card p-4">
+          <div class="flex items-center justify-between"><span class="text-xs text-slate-400">${x.name}</span><span class="text-[10px] font-mono px-2 py-0.5 rounded ${x.bias === "BULLISH" ? "bg-emerald-500/15 text-emerald-400" : x.bias === "BEARISH" ? "bg-rose-500/15 text-rose-400" : "bg-white/5 text-slate-400"}">${x.bias}</span></div>
+          <div class="text-xl font-bold font-mono text-white mt-2">${x.value}</div>
+          <div class="text-[11px] text-slate-500 mt-1">${x.sub}</div>
+        </div>
+      `).join("");
+      document.getElementById("techMtfTable").innerHTML = d.mtf_matrix.map(r => `
+        <div class="pf-inset p-3 flex items-center justify-between">
+          <div><span class="font-bold text-white">${r.tf}</span> <span class="text-slate-500 ml-2">EMA20 ${r.ema20} / EMA50 ${r.ema50}</span></div>
+          <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${r.trend === "BULLISH" ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}">${r.trend} (${r.spread_pips >= 0 ? "+" : ""}${r.spread_pips}p)</span>
+        </div>
+      `).join("");
+      document.getElementById("techZonesTable").innerHTML = d.zones.map(z => `
+        <tr><td class="py-2.5 pr-4 text-slate-200">${z.name}</td><td class="py-2.5 px-2 font-semibold text-white">${z.price.toFixed(5)}</td><td class="py-2.5 pl-2 ${z.dist_pips >= 0 ? "text-emerald-400" : "text-rose-400"}">${z.dist_pips >= 0 ? "+" : ""}${z.dist_pips} pips</td></tr>
+      `).join("");
+    }
+
+    // ===================== UNIFIED BACKTESTING & LIVE REPLAY CONTROLLER =====================
+    let rpData = null, rpCursor = 0, rpTimer = null, rpSpeed = 5, rpFilter = "ALL";
+    let rpCandles = [], rpMarkers = [], rpEq = [], rpLines = [], rpClosed = [];
+
+    function rpClearLines() { rpLines.forEach(l => btCandleSeries.removePriceLine(l)); rpLines = []; }
+    function rpLog(tl, msg, cls = "text-slate-400") {
+      const el = document.getElementById("rpFeed");
+      const d = document.createElement("div");
+      d.className = `px-2.5 py-1.5 rounded-lg bg-obsidian border border-white/[0.04] ${cls}`;
+      d.textContent = `${tl} — ${msg}`;
+      el.prepend(d);
+      if (el.children.length > 200) el.removeChild(el.lastChild);
+      document.getElementById("rpFeedCnt").textContent = `${el.children.length} events`;
+    }
+    function rpRenderDecList() {
+      if (!rpData) return;
+      const slice = rpData.decisions.slice(0, rpCursor).reverse();
+      const flt = slice.filter(d => rpFilter === "ALL" ? true : rpFilter === "TRADES" ? (d.decision === "BUY" || d.decision === "SELL") : d.decision === "HOLD").slice(0, 60);
+      document.getElementById("rpDecList").innerHTML = flt.map(d => `
+        <div onclick="rpInspect(${d.step})" class="px-2 py-1 rounded hover:bg-white/5 cursor-pointer flex justify-between border border-white/[0.03]">
+          <span class="text-slate-400">${d.time_label.slice(5)}</span>
+          <span class="${d.decision === "BUY" ? "text-emerald-400 font-bold" : d.decision === "SELL" ? "text-rose-400 font-bold" : "text-slate-500"}">${d.decision}</span>
+          <span>${d.confidence_pct}%</span>
+        </div>
+      `).join("");
+    }
+    window.rpInspect = function(step) {
+      const d = rpData?.decisions?.[step];
+      if (!d) return;
+      const gates = (d.gates || []).map(g => `<div class="flex justify-between"><span class="text-slate-500">${g.name}</span><span class="text-emerald-300">${g.status}</span></div>`).join("");
+      const feats = Object.entries(d.features_snapshot || {}).slice(0, 10).map(([k, v]) => `<div class="flex justify-between"><span class="text-slate-500">${k}</span><span class="text-slate-200">${v}</span></div>`).join("");
+      document.getElementById("rpDecDetail").innerHTML = `
+        <div class="text-white font-bold">${d.time_label} · ${d.decision}</div>
+        <div class="text-purple-300">${d.direction} · Conf ${d.confidence_pct}% · Size ${d.size_multiplier}×</div>
+        <div class="text-amber-300">Risk: ${d.risk_validation} ${d.rejection_reasons?.length ? "· " + d.rejection_reasons[0] : ""}</div>
+        <div class="pt-1 border-t border-white/10 text-slate-400">Gates:</div>${gates}
+        <div class="pt-1 border-t border-white/10 text-slate-400">Features:</div>${feats}
+      `;
+    };
+    function rpRenderLedger() {
+      document.getElementById("btTradeCount").textContent = `${rpClosed.length} closed trades`;
+      document.getElementById("btLedgerBody").innerHTML = rpClosed.slice().reverse().map(t => `
+        <tr>
+          <td class="py-1.5 pr-2 text-slate-400">${t.entry_date}</td><td class="py-1.5 px-2 text-slate-400">${t.exit_date}</td>
+          <td class="py-1.5 px-2 font-bold ${t.side === "BUY" ? "text-emerald-400" : "text-rose-400"}">${t.side}</td>
+          <td class="py-1.5 px-2">${t.confidence_pct}%</td>
+          <td class="py-1.5 px-2">${t.entry_price.toFixed(5)}</td><td class="py-1.5 px-2">${t.exit_price.toFixed(5)}</td>
+          <td class="py-1.5 px-2 ${t.pips >= 0 ? "text-emerald-400" : "text-rose-400"}">${t.pips >= 0 ? "+" : ""}${t.pips}p</td>
+          <td class="py-1.5 px-2 font-semibold ${t.net_pnl_usd >= 0 ? "text-emerald-400" : "text-rose-400"}">${t.net_pnl_usd >= 0 ? "+" : ""}$${t.net_pnl_usd.toFixed(2)}</td>
+          <td class="py-1.5 pl-2">${t.exit_reason}</td>
+        </tr>
+      `).join("");
+    }
+    function rpStepOne(silent = false) {
+      if (!rpData || rpCursor >= rpData.frames.length) { rpPause(); return; }
+      const f = rpData.frames[rpCursor++];
+      rpCandles.push({ time: f.time, open: f.open, high: f.high, low: f.low, close: f.close });
+      rpEq.push({ time: f.time, value: f.equity });
+      if (f.decision === "BUY" || f.decision === "SELL") {
+        rpMarkers.push({ time: f.time, position: f.decision === "BUY" ? "belowBar" : "aboveBar", color: f.decision === "BUY" ? "#10B981" : "#F43F5E", shape: f.decision === "BUY" ? "arrowUp" : "arrowDown", text: `${f.decision} ${f.confidence_pct}%` });
+        rpLog(f.time_label, `${f.direction} (${f.confidence_pct}%) → ${f.decision} @ ${f.close.toFixed(5)} | Target ${Number(f.predicted_price || 0).toFixed(5)}`, f.decision === "BUY" ? "text-emerald-400" : "text-rose-400");
+      } else if (!silent && rpCursor % 6 === 0) {
+        rpLog(f.time_label, `Pred ${f.direction} (${f.confidence_pct}%) · Target ${Number(f.predicted_price || 0).toFixed(5)} → HOLD`, "text-slate-500");
+      }
+      if (f.closed_trade) {
+        const ct = f.closed_trade;
+        rpClosed.push(ct);
+        rpMarkers.push({ time: f.time, position: "aboveBar", color: ct.net_pnl_usd >= 0 ? "#10B981" : "#F43F5E", shape: "circle", text: `${ct.exit_reason} ${ct.net_pnl_usd >= 0 ? "+" : ""}$${ct.net_pnl_usd}` });
+        rpLog(f.time_label, `CLOSED #${ct.trade_id} (${ct.exit_reason}) ${ct.net_pnl_usd >= 0 ? "+" : ""}$${ct.net_pnl_usd} (${ct.pips >= 0 ? "+" : ""}${ct.pips}p)`, ct.net_pnl_usd >= 0 ? "text-emerald-300 font-semibold" : "text-rose-300 font-semibold");
+      }
+      if (!silent) rpFlush(f);
+    }
+    function rpFlush(f) {
+      btCandleSeries.setData(rpCandles);
+      btCandleSeries.setMarkers(rpMarkers);
+      btEqSeries.setData(rpEq);
+      rpClearLines();
+      if (f.predicted_price) rpLines.push(btCandleSeries.createPriceLine({ price: f.predicted_price, color: "#A855F7", lineWidth: 1, lineStyle: 2, title: "Pred" }));
+      if (f.open_position) {
+        const op = f.open_position;
+        rpLines.push(btCandleSeries.createPriceLine({ price: op.entry_price, color: "#38BDF8", lineWidth: 1, lineStyle: 2, title: op.side }));
+        rpLines.push(btCandleSeries.createPriceLine({ price: op.stop_loss, color: "#F43F5E", lineWidth: 1.5, lineStyle: 2, title: "SL" }));
+        rpLines.push(btCandleSeries.createPriceLine({ price: op.take_profit, color: "#10B981", lineWidth: 1.5, lineStyle: 2, title: "TP" }));
+        document.getElementById("rpPosBadge").textContent = `OPEN #${op.trade_id} ${op.side} (${op.unrealized_pnl >= 0 ? "+" : ""}$${op.unrealized_pnl})`;
+        document.getElementById("rpPosBadge").className = `px-2.5 py-1 rounded-lg ${op.side === "BUY" ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`;
+      } else {
+        document.getElementById("rpPosBadge").textContent = "Position: FLAT";
+        document.getElementById("rpPosBadge").className = "px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300";
+      }
+
+      document.getElementById("btSimClock").textContent = `${f.time_label} UTC`;
+      document.getElementById("rpStepTxt").textContent = `Step ${rpCursor} / ${rpData.frames.length}`;
+      document.getElementById("rpPx").textContent = f.close.toFixed(5);
+      document.getElementById("rpBidAsk").textContent = `Bid ${f.bid.toFixed(5)} / Ask ${f.ask.toFixed(5)}`;
+
+      // Right Bar 4 Key Readouts
+      const dirEl = document.getElementById("rpDir");
+      dirEl.textContent = f.direction || "—";
+      dirEl.className = `text-base font-bold mt-1 ${f.direction === "BULLISH" ? "text-emerald-400" : "text-rose-400"}`;
+      document.getElementById("rpExpPips").textContent = f.expected_move_pips != null ? `Expected: ${f.expected_move_pips > 0 ? "+" : ""}${f.expected_move_pips}p` : "—";
+      document.getElementById("rpConf").textContent = `${f.confidence_pct}%`;
+      document.getElementById("rpSizeMult").textContent = `Size Mult: ${f.size_multiplier}×`;
+      document.getElementById("rpPredPx").textContent = f.predicted_price ? Number(f.predicted_price).toFixed(5) : "—";
+      document.getElementById("rpCurrPxSub").textContent = `Spot: ${f.close.toFixed(5)}`;
+
+      const netPnl = f.equity - 10000.0;
+      const pnlEl = document.getElementById("rpNetPnl");
+      pnlEl.textContent = `${netPnl >= 0 ? "+" : ""}$${netPnl.toFixed(2)}`;
+      pnlEl.className = `text-base font-bold mt-1 tabular ${netPnl >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+      document.getElementById("rpOpenPnl").textContent = `Open: ${f.unrealized_pnl >= 0 ? "+" : ""}$${f.unrealized_pnl.toFixed(2)}`;
+
+      const decEl = document.getElementById("rpDecBadge");
+      decEl.textContent = f.decision;
+      decEl.className = `px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold ${f.decision === "BUY" ? "bg-emerald-500/20 text-emerald-400" : f.decision === "SELL" ? "bg-rose-500/20 text-rose-400" : "bg-slate-800 text-slate-300"}`;
+
+      // Top KPIs
+      const ret = ((f.equity / 10000) - 1) * 100;
+      document.getElementById("rpBal").textContent = `$${f.balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("rpEq").textContent = `$${f.equity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("rpRet").textContent = `${ret >= 0 ? "+" : ""}${ret.toFixed(2)}%`;
+      document.getElementById("rpRet").className = `text-base font-bold mt-1 tabular ${ret >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+      document.getElementById("rpDD").textContent = `${f.max_dd_pct.toFixed(2)}%`;
+      const wins = rpClosed.filter(t => t.net_pnl_usd > 0), losses = rpClosed.filter(t => t.net_pnl_usd <= 0);
+      const gp = wins.reduce((a, b) => a + b.net_pnl_usd, 0), gl = Math.abs(losses.reduce((a, b) => a + b.net_pnl_usd, 0));
+      document.getElementById("rpTrd").textContent = `${rpClosed.length} (${wins.length}/${losses.length})`;
+      document.getElementById("rpWR").textContent = rpClosed.length ? `${(wins.length / rpClosed.length * 100).toFixed(1)}%` : "—";
+      document.getElementById("rpPF").textContent = gl > 0 ? (gp / gl).toFixed(2) : (gp > 0 ? "∞" : "—");
+      rpRenderDecList();
+      rpRenderLedger();
+    }
+    function rpPlay() {
+      if (!rpData || rpTimer) return;
+      rpTimer = setInterval(() => {
+        const n = rpSpeed >= 50 ? Math.floor(rpSpeed / 10) : (rpSpeed >= 10 ? 2 : 1);
+        for (let k = 0; k < n; k++) { if (rpCursor >= rpData.frames.length) { rpPause(); break; } rpStepOne(k < n - 1); }
+        if (rpCursor > 0) rpFlush(rpData.frames[rpCursor - 1]);
+      }, rpSpeed >= 10 ? 100 : Math.max(80, Math.floor(550 / rpSpeed)));
+    }
+    function rpPause() { if (rpTimer) { clearInterval(rpTimer); rpTimer = null; } }
+    function rpReset() {
+      rpPause(); rpCursor = 0; rpCandles = []; rpMarkers = []; rpEq = []; rpClosed = [];
+      if (btCandleSeries) { rpClearLines(); btCandleSeries.setData([]); btEqSeries.setData([]); }
+      document.getElementById("rpFeed").innerHTML = "";
+      if (rpData?.frames?.length) rpStepOne(false);
+    }
+    function rpJumpEnd() {
+      if (!rpData) return;
+      rpPause();
+      while (rpCursor < rpData.frames.length) rpStepOne(true);
+      if (rpCursor > 0) { rpFlush(rpData.frames[rpCursor - 1]); btPriceChart.timeScale().fitContent(); btEqChart.timeScale().fitContent(); }
+    }
+
+    async function runInteractiveBacktest() {
+      const btn = document.getElementById("btRunBtn");
+      btn.textContent = "Loading...";
+      const qs = new URLSearchParams({
+        start_date: document.getElementById("btStart").value,
+        end_date: document.getElementById("btCutoff").value,
+        spread_pips: document.getElementById("btSpread").value,
+        slippage_pips: document.getElementById("btSlip").value,
+        risk_pct: document.getElementById("btRisk").value,
+        latency_bars: document.getElementById("btLat").value,
+      }).toString();
+      const res = await fetch(`/api/acclaimed/replay?${qs}`).then(r => r.json()).catch(() => null);
+      btn.textContent = "Load Simulation";
+      if (!res?.ok || !res.data?.frames?.length) return;
+      rpData = res.data;
+      if (!btPriceChart) {
+        btPriceChart = makeChart(document.getElementById("btPriceChart"), 390);
+        btCandleSeries = btPriceChart.addCandlestickSeries({ upColor: "#10B981", downColor: "#F43F5E", borderVisible: false, wickUpColor: "#10B981", wickDownColor: "#F43F5E", priceFormat: { type: "price", precision: 5, minMove: 0.00001 } });
+        btEqChart = makeChart(document.getElementById("btEqChart"), 115);
+        btEqSeries = btEqChart.addAreaSeries({ lineColor: "#10B981", topColor: "rgba(16,185,129,0.28)", bottomColor: "rgba(16,185,129,0.0)", lineWidth: 1.5 });
+      }
+      rpReset();
+    }
+
+    document.getElementById("rpPlay").addEventListener("click", rpPlay);
+    document.getElementById("rpPause").addEventListener("click", rpPause);
+    document.getElementById("rpStep").addEventListener("click", () => { rpPause(); rpStepOne(false); });
+    document.getElementById("rpEnd").addEventListener("click", rpJumpEnd);
+    document.getElementById("rpReset").addEventListener("click", rpReset);
+    document.querySelectorAll(".rp-spd").forEach(b => b.addEventListener("click", () => {
+      rpSpeed = Number(b.dataset.spd);
+      document.querySelectorAll(".rp-spd").forEach(x => x.classList.remove("on"));
+      b.classList.add("on");
+      if (rpTimer) { rpPause(); rpPlay(); }
+    }));
+    document.querySelectorAll(".rp-flt").forEach(b => b.addEventListener("click", () => {
+      rpFilter = b.dataset.flt;
+      document.querySelectorAll(".rp-flt").forEach(x => x.classList.remove("on"));
+      b.classList.add("on");
+      rpRenderDecList();
+    }));
+
+    document.getElementById("diagConf").addEventListener("input", e => { document.getElementById("diagConfVal").textContent = `${Math.round(Number(e.target.value)*100)}%`; });
+    document.getElementById("diagRunBtn").addEventListener("click", loadDiagnostics);
+    document.getElementById("btRunBtn").addEventListener("click", runInteractiveBacktest);
+
+    document.querySelectorAll(".tf-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentTf = btn.dataset.tf;
+        document.querySelectorAll(".tf-btn").forEach(b => b.className = "tf-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-slate-400 hover:text-white");
+        btn.className = "tf-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-white/10 text-white";
+        loadAll(false);
+      });
+    });
+    document.getElementById("refreshBtn").addEventListener("click", () => loadAll(true));
+    document.getElementById("autoToggle").addEventListener("click", async () => {
+      await fetch("/api/execution/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !autoEnabled }) });
+      loadAll(false);
+    });
+
+    loadAll(false);
+    setInterval(() => loadAll(false), 30000);
+  </script>
+</body>
+</html>

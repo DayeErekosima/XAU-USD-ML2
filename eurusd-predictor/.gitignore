@@ -1,0 +1,16 @@
+# Local historical data caches & SQLite state (regenerate via `python -m app.ml.workbench refresh`)
+data/*.pkl
+data/fundamentals/*.pkl
+data/*.sqlite*
+data/*.db*
+
+# Large transient caches & ephemeral experiment runs
+ml-service/artifacts/models/oos_walkforward_probs.pkl
+ml-service/models/ephemeral_experiment/
+
+# Dependencies, build caches & secrets
+gateway/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+.env
+*.env

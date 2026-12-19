@@ -1,0 +1,104 @@
+{
+  "ml_oos_dir_acc_pct": 52.68,
+  "ml_oos_log_loss": 1.0589,
+  "180d": {
+    "PROD P1+P2 (24h, 56%, Skip SW/LV)": {
+      "trades": 333,
+      "wr_pct": 41.1,
+      "pf": 0.65,
+      "avg_r": -0.15,
+      "net_usd": -5790.0,
+      "max_dd_pct": 60.5
+    },
+    "PROD P1+P2 (07-19, 56%, Skip SW/LV)": {
+      "trades": 214,
+      "wr_pct": 42.1,
+      "pf": 0.74,
+      "avg_r": -0.12,
+      "net_usd": -3227.0,
+      "max_dd_pct": 37.8
+    },
+    "PROD P1 ONLY (24h, 56%, Skip SW/LV)": {
+      "trades": 20,
+      "wr_pct": 25.0,
+      "pf": 0.16,
+      "avg_r": -0.6,
+      "net_usd": -2441.0,
+      "max_dd_pct": 25.6
+    },
+    "PROD P2 ONLY (24h, TC EMA-9)": {
+      "trades": 315,
+      "wr_pct": 41.9,
+      "pf": 0.71,
+      "avg_r": -0.12,
+      "net_usd": -4608.0,
+      "max_dd_pct": 50.2
+    },
+    "DEMO P1+P2 (24h, 53%, Skip SW/LV)": {
+      "trades": 342,
+      "wr_pct": 38.6,
+      "pf": 0.55,
+      "avg_r": -0.19,
+      "net_usd": -7308.0,
+      "max_dd_pct": 76.1
+    },
+    "DEMO P1+P2 (24h, 53%, Allow SW)": {
+      "trades": 488,
+      "wr_pct": 34.8,
+      "pf": 0.43,
+      "avg_r": -0.25,
+      "net_usd": -9352.0,
+      "max_dd_pct": 93.8
+    }
+  },
+  "30d": {
+    "PROD P1+P2 (24h, 56%, Skip SW/LV)": {
+      "trades": 63,
+      "wr_pct": 42.9,
+      "pf": 0.79,
+      "avg_r": -0.08,
+      "net_usd": -877.0,
+      "max_dd_pct": 12.0
+    },
+    "PROD P1+P2 (07-19, 56%, Skip SW/LV)": {
+      "trades": 40,
+      "wr_pct": 45.0,
+      "pf": 0.93,
+      "avg_r": -0.02,
+      "net_usd": -179.0,
+      "max_dd_pct": 10.0
+    },
+    "PROD P1 ONLY (24h, 56%, Skip SW/LV)": {
+      "trades": 3,
+      "wr_pct": 33.3,
+      "pf": 0.29,
+      "avg_r": -0.49,
+      "net_usd": -367.0,
+      "max_dd_pct": 5.2
+    },
+    "PROD P2 ONLY (24h, TC EMA-9)": {
+      "trades": 60,
+      "wr_pct": 43.3,
+      "pf": 0.86,
+      "avg_r": -0.05,
+      "net_usd": -530.0,
+      "max_dd_pct": 10.5
+    },
+    "DEMO P1+P2 (24h, 53%, Skip SW/LV)": {
+      "trades": 59,
+      "wr_pct": 42.4,
+      "pf": 0.85,
+      "avg_r": -0.07,
+      "net_usd": -650.0,
+      "max_dd_pct": 13.0
+    },
+    "DEMO P1+P2 (24h, 53%, Allow SW)": {
+      "trades": 76,
+      "wr_pct": 38.2,
+      "pf": 0.58,
+      "avg_r": -0.17,
+      "net_usd": -2917.0,
+      "max_dd_pct": 32.5
+    }
+  }
+}

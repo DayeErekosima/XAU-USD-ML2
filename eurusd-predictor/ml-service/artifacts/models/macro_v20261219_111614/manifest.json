@@ -1,0 +1,50 @@
+{
+  "feature_names": [
+    "inflation_diff_eu_us",
+    "cot_spec_z1y",
+    "cot_spec_net_pct",
+    "spread_2y_z1y",
+    "spread_2y_chg_5d",
+    "spread_2y_chg_20d",
+    "spread_10y_z1y",
+    "curve_slope_diff",
+    "eq_ratio_chg_20d",
+    "brent_chg_20d",
+    "vix_level",
+    "us_real_10y_chg_20d",
+    "ret_5d_atr",
+    "month_sin",
+    "month_cos",
+    "atr_pct",
+    "vol_ratio_20_60",
+    "vr5_60d"
+  ],
+  "config": {
+    "model_mode": "tcn_gru",
+    "horizon_days": 20,
+    "seq_len": 30,
+    "conf_thresh": 0.55,
+    "sl_atr_mult": 2.0,
+    "tp_atr_mult": 3.0,
+    "cot_crowd_limit": 1.8,
+    "vix_crisis_thresh": 28.0,
+    "vix_crisis_scale": 0.5,
+    "h4_oppose_scale": 0.5,
+    "seasonal_align_scale": 1.25,
+    "seasonal_oppose_scale": 0.75,
+    "macro_oppose_vote_block": 2
+  },
+  "metrics": {
+    "version": "macro_v20261219_111614",
+    "trained_at": "2026-12-19T11:16:14.911641+00:00",
+    "train_rows": 4194,
+    "val_rows": 745,
+    "val_ll_logistic": 0.7075,
+    "val_ll_lgbm": 0.7047,
+    "val_ll_tcn_gru": 0.7366,
+    "val_acc_tcn_gru_pct": 57.05,
+    "elapsed_sec": 17.9
+  },
+  "tcn_gru_path": "/Users/daye/Documents/CODE WORK/GOLD PREDICTOR/eurusd-predictor/ml-service/artifacts/models/macro_v20261219_111614/tcn_gru_macro.pt",
+  "tabular_path": "/Users/daye/Documents/CODE WORK/GOLD PREDICTOR/eurusd-predictor/ml-service/artifacts/models/macro_v20261219_111614/tabular_macro.pkl"
+}

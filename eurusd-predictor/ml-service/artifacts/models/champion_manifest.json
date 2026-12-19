@@ -1,0 +1,19 @@
+{
+  "version": "v20261218_2332",
+  "symbol": "EUR/USD",
+  "weights": {
+    "lgbm": 0.5065,
+    "tcn_gru": 0.4935
+  },
+  "conformal_q80_price": 0.00099,
+  "conformal_q80_pips": 9.9,
+  "ens_val_log_loss": 1.0536,
+  "lgbm_path": "/Users/daye/Documents/CODE WORK/GOLD PREDICTOR/eurusd-predictor/ml-service/artifacts/models/1h/lgbm_1h_v20261218_2332.pkl",
+  "tcn_gru_path": "/Users/daye/Documents/CODE WORK/GOLD PREDICTOR/eurusd-predictor/ml-service/artifacts/models/1h/tcn_gru_1h_v20261218_2332.pkl",
+  "h4_path": "/Users/daye/Documents/CODE WORK/GOLD PREDICTOR/eurusd-predictor/ml-service/artifacts/models/4h/lgbm_4h_v20261218_2332.pkl",
+  "d1_path": "/Users/daye/Documents/CODE WORK/GOLD PREDICTOR/eurusd-predictor/ml-service/artifacts/models/1d/lgbm_1d_v20261218_2332.pkl",
+  "schema_hash": "89a43da13cee1c80",
+  "trained_through": "2026-11-30",
+  "history_start": "2002-05-06",
+  "total_1h_bars": 140179
+}

@@ -1,0 +1,15 @@
+{
+  "model_mode": "tcn_gru",
+  "horizon_days": 20,
+  "seq_len": 30,
+  "conf_thresh": 0.55,
+  "sl_atr_mult": 2.0,
+  "tp_atr_mult": 3.0,
+  "cot_crowd_limit": 1.8,
+  "vix_crisis_thresh": 28.0,
+  "vix_crisis_scale": 0.5,
+  "h4_oppose_scale": 0.5,
+  "seasonal_align_scale": 1.25,
+  "seasonal_oppose_scale": 0.75,
+  "macro_oppose_vote_block": 2
+}
