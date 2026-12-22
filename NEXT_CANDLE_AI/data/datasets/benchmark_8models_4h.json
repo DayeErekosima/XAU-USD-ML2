@@ -1,0 +1,130 @@
+{
+  "naive": {
+    "mae": 14.504,
+    "rmse": 23.395,
+    "base_up_pct": 52.99
+  },
+  "models": {
+    "LSTM": {
+      "mae": 14.527,
+      "rmse": 23.418,
+      "dir_acc": 52.99,
+      "dir_top25": 52.14,
+      "params": 162290
+    },
+    "GRU": {
+      "mae": 14.512,
+      "rmse": 23.408,
+      "dir_acc": 52.99,
+      "dir_top25": 50.2,
+      "params": 125042
+    },
+    "TCN": {
+      "mae": 14.593,
+      "rmse": 23.442,
+      "dir_acc": 53.11,
+      "dir_top25": 54.8,
+      "params": 236786
+    },
+    "TCN_GRU": {
+      "mae": 14.48,
+      "rmse": 23.4,
+      "dir_acc": 52.99,
+      "dir_top25": 53.47,
+      "params": 292658
+    },
+    "TFT": {
+      "mae": 14.504,
+      "rmse": 23.393,
+      "dir_acc": 52.99,
+      "dir_top25": 53.88,
+      "params": 161810
+    },
+    "PatchTST": {
+      "mae": 14.489,
+      "rmse": 23.377,
+      "dir_acc": 52.99,
+      "dir_top25": 53.06,
+      "params": 202850
+    },
+    "XGBoost": {
+      "mae": 14.497,
+      "rmse": 23.443,
+      "dir_acc": 51.51,
+      "dir_top25": 53.06,
+      "params": 0
+    },
+    "LightGBM": {
+      "mae": 14.471,
+      "rmse": 23.341,
+      "dir_acc": 50.87,
+      "dir_top25": 52.76,
+      "params": 0
+    },
+    "ENS_All8_Equal": {
+      "mae": 14.472,
+      "rmse": 23.366,
+      "dir_acc": 52.76,
+      "dir_top25": 53.88
+    },
+    "ENS_Val_Ridge": {
+      "mae": 14.504,
+      "rmse": 23.395,
+      "dir_acc": 51.94,
+      "dir_top25": 53.37
+    },
+    "ENS_CrossFamily4": {
+      "mae": 14.46,
+      "rmse": 23.349,
+      "dir_acc": 52.6,
+      "dir_top25": 53.67
+    }
+  },
+  "ridge_prob_weights": {
+    "LSTM": 0.013,
+    "GRU": 0.005,
+    "TCN": 0.104,
+    "TCN_GRU": 0.002,
+    "TFT": 0.016,
+    "PatchTST": 0.046,
+    "XGBoost": 0.436,
+    "LightGBM": 0.379
+  },
+  "agreement_tiers": [
+    {
+      "tier": "Supermajority >= 6/8 agree",
+      "n": 3792,
+      "cov_pct": 96.8,
+      "dir_acc": 53.24,
+      "avg_signed_move_usd": 0.35
+    },
+    {
+      "tier": "Strong        >= 7/8 agree",
+      "n": 2722,
+      "cov_pct": 69.5,
+      "dir_acc": 53.45,
+      "avg_signed_move_usd": 0.48
+    },
+    {
+      "tier": "Unanimous      8/8 agree",
+      "n": 2148,
+      "cov_pct": 54.8,
+      "dir_acc": 53.07,
+      "avg_signed_move_usd": 0.55
+    },
+    {
+      "tier": "CrossFamily 4/4 (TCN_GRU+PatchTST+TFT+LGBM)",
+      "n": 2427,
+      "cov_pct": 61.9,
+      "dir_acc": 52.95,
+      "avg_signed_move_usd": 0.51
+    },
+    {
+      "tier": "CrossFamily 4/4 + |Ens Move| >= $4",
+      "n": 7,
+      "cov_pct": 0.2,
+      "dir_acc": 71.43,
+      "avg_signed_move_usd": 14.7
+    }
+  ]
+}

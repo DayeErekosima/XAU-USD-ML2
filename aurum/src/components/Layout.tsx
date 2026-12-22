@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   Activity,
   BarChart3,
+  BellRing,
   BrainCircuit,
   History,
   LayoutDashboard,
@@ -16,6 +17,7 @@ export type NavRoute =
   | "dashboard"
   | "technical"
   | "predictions"
+  | "review"
   | "backtesting"
   | "performance"
   | "settings";
@@ -43,6 +45,12 @@ export const NAV_ITEMS: Array<{
     label: "AI Predictions",
     shortLabel: "Forecast",
     icon: BrainCircuit,
+  },
+  {
+    id: "review",
+    label: "AI Review & Alerts",
+    shortLabel: "Alerts",
+    icon: BellRing,
   },
   {
     id: "backtesting",
@@ -109,7 +117,7 @@ export function Layout({
           <div className="px-3 pt-1 pb-2 text-[10px] font-semibold uppercase tracking-widest text-[#64748B]">
             Overview
           </div>
-          {NAV_ITEMS.slice(0, 3).map((item) => {
+          {NAV_ITEMS.slice(0, 4).map((item) => {
             const Icon = item.icon;
             const isActive = activeRoute === item.id;
             return (
@@ -132,7 +140,7 @@ export function Layout({
           <div className="px-3 pt-5 pb-2 text-[10px] font-semibold uppercase tracking-widest text-[#64748B]">
             Tools
           </div>
-          {NAV_ITEMS.slice(3).map((item) => {
+          {NAV_ITEMS.slice(4).map((item) => {
             const Icon = item.icon;
             const isActive = activeRoute === item.id;
             return (

@@ -7,6 +7,7 @@ import { BacktestingPage } from "./pages/BacktestingPage.tsx";
 import { DashboardPage } from "./pages/DashboardPage.tsx";
 import { ModelPerformancePage } from "./pages/ModelPerformancePage.tsx";
 import { PredictionsPage } from "./pages/PredictionsPage.tsx";
+import { ReviewAlertsPage } from "./pages/ReviewAlertsPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { TechnicalAnalysisPage } from "./pages/TechnicalAnalysisPage.tsx";
 
@@ -65,6 +66,10 @@ export default function App() {
       ) : null}
 
       {activeRoute === "predictions" ? <PredictionsPage /> : null}
+
+      {activeRoute === "review" ? (
+        <ReviewAlertsPage gatewayBaseUrl={gatewayBaseUrl} />
+      ) : null}
 
       {activeRoute === "backtesting" ? <BacktestingPage /> : null}
 

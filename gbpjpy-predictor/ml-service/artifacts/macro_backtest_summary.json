@@ -1,0 +1,42 @@
+{
+  "window": "6-Yr Unseen Walk-Forward (2021\u20132026, 4H Intrabar)",
+  "active_mode": "hybrid",
+  "active": {
+    "trades": 106,
+    "win_rate_pct": 42.5,
+    "profit_factor": 1.29,
+    "avg_pips": 14.2,
+    "return_pct": 8.7,
+    "max_dd_pct": 6.7,
+    "sharpe": 0.43
+  },
+  "all_modes": {
+    "hybrid": {
+      "trades": 106,
+      "win_rate_pct": 42.5,
+      "profit_factor": 1.29,
+      "avg_pips": 14.2,
+      "return_pct": 8.7,
+      "max_dd_pct": 6.7,
+      "sharpe": 0.43
+    },
+    "tcn_gru": {
+      "trades": 114,
+      "win_rate_pct": 37.7,
+      "profit_factor": 0.87,
+      "avg_pips": -28.6,
+      "return_pct": -5.2,
+      "max_dd_pct": 9.7,
+      "sharpe": -0.26
+    },
+    "tabular": {
+      "trades": 118,
+      "win_rate_pct": 42.4,
+      "profit_factor": 1.47,
+      "avg_pips": 7.7,
+      "return_pct": 16.1,
+      "max_dd_pct": 5.6,
+      "sharpe": 0.68
+    }
+  }
+}

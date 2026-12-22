@@ -26,6 +26,7 @@ import {
   ok,
   utcNow,
 } from "./api/index.ts";
+import { createReviewRouter } from "./api/reviewRouter.ts";
 import {
   CreditBudgetManager,
   MarketDataManager,
@@ -168,6 +169,9 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
       next(err);
     }
   });
+
+  // Mount 3-Decision AI Review & Phone Alerts router (read-only / advisory, isolated from live AURUM)
+  app.use("/api/review", createReviewRouter(log));
 
   // Mount REST API under /api
   app.use(

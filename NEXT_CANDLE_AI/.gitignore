@@ -1,0 +1,9 @@
+data/raw/*.pkl
+data/datasets/*.pkl
+data/datasets/*.csv.gz
+*.pt
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.DS_Store

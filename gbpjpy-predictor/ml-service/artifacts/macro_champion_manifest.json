@@ -1,0 +1,44 @@
+{
+  "feature_names": [
+    "us10y_chg20",
+    "vix_level",
+    "vix_chg5",
+    "sp500_chg20",
+    "hyg_chg20",
+    "nikkei_chg20",
+    "eq_uk_jp_chg20",
+    "brent_chg20",
+    "cot_gj_spread",
+    "cot_gj_z1y",
+    "cot_jpy_z1y",
+    "ret_5d_atr",
+    "ret_20d_atr",
+    "atr_pct",
+    "vol_ratio_20_60",
+    "month_sin",
+    "month_cos"
+  ],
+  "config": {
+    "model_mode": "hybrid",
+    "horizon_days": 20,
+    "seq_len": 30,
+    "conf_thresh": 0.53,
+    "sl_atr_mult": 2.0,
+    "tp_atr_mult": 3.5,
+    "cot_crowd_limit": 1.8,
+    "vix_crisis_thresh": 28.0,
+    "vix_crisis_scale": 0.5,
+    "h4_oppose_scale": 0.5,
+    "seasonal_align_scale": 1.25,
+    "seasonal_oppose_scale": 0.75
+  },
+  "metrics": {
+    "version": "gbpjpy_v20261219_112736",
+    "trained_at": "2026-12-19T11:27:36.500486+00:00",
+    "val_ll_tcn_gru": 0.7187,
+    "val_ll_lgbm": 0.6979,
+    "elapsed_sec": 15.0
+  },
+  "tcn_gru_path": "/Users/daye/Documents/CODE WORK/GOLD PREDICTOR/gbpjpy-predictor/ml-service/artifacts/gbpjpy_v20261219_112736/tcn_gru_macro.pt",
+  "tabular_path": "/Users/daye/Documents/CODE WORK/GOLD PREDICTOR/gbpjpy-predictor/ml-service/artifacts/gbpjpy_v20261219_112736/tabular_macro.pkl"
+}
