@@ -26,7 +26,10 @@ import {
   ok,
   utcNow,
 } from "./api/index.ts";
-import { createReviewRouter } from "./api/reviewRouter.ts";
+import {
+  checkAndAlertLive1hProb,
+  createReviewRouter,
+} from "./api/reviewRouter.ts";
 import {
   CreditBudgetManager,
   MarketDataManager,
@@ -171,7 +174,7 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
   });
 
   // Mount 3-Decision AI Review & Phone Alerts router (read-only / advisory, isolated from live AURUM)
-  app.use("/api/review", createReviewRouter(log));
+  app.use("/api/review", createReviewRouter(log, cfg.ML_SERVICE_URL));
 
   // Mount REST API under /api
   app.use(
@@ -200,6 +203,7 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
       wsServer.broadcastCandleClosed(timeframe, candle);
       if (timeframe === "15min") {
         void demoTrader.checkAndExecuteLatest();
+        void checkAndAlertLive1hProb(cfg.ML_SERVICE_URL, log);
       }
     },
     onStatusChange: (status) => wsServer.broadcastStatus(status),

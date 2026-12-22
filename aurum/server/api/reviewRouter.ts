@@ -57,6 +57,7 @@ const DEFAULT_CONFIG: PhoneAlertsConfig = {
   webhookEnabled: false,
   webhookUrl: "",
   enabledEngines: [
+    "live_1h_prob_alert",
     "m15_trend_pullback",
     "m15_mtf_h1_h4",
     "m15_sniper_bounce",
@@ -253,7 +254,103 @@ export async function dispatchAlertsForSnapshot(
   return allResults;
 }
 
-export function createReviewRouter(log: Logger): Router {
+export async function checkAndAlertLive1hProb(
+  mlServiceUrl: string,
+  log?: Logger
+): Promise<{
+  checked: boolean;
+  decision: "BUY" | "SELL" | "NO TRADE";
+  pUp?: number;
+  pFlat?: number;
+  pDown?: number;
+  sent?: boolean;
+}> {
+  const cfg = loadAlertsConfig();
+  if (!cfg.enabled || !cfg.enabledEngines.includes("live_1h_prob_alert")) {
+    return { checked: false, decision: "NO TRADE" };
+  }
+
+  const base = mlServiceUrl.replace(/\/+$/, "");
+  let rec: any = null;
+  for (const horizon of ["1h", "15min"]) {
+    try {
+      const resp = await fetch(
+        `${base}/v1/predictions/latest?horizon=${horizon}`,
+        { signal: AbortSignal.timeout(6_000) }
+      );
+      if (!resp.ok) continue;
+      const body = await resp.json();
+      const candidate = body?.data ?? body;
+      if (
+        candidate &&
+        (candidate.p_up != null || candidate.probabilities?.up != null)
+      ) {
+        rec = candidate;
+        break;
+      }
+    } catch {
+      // try next horizon
+    }
+  }
+
+  if (!rec) return { checked: false, decision: "NO TRADE" };
+
+  const pUp = Number(rec.p_up ?? rec.probabilities?.up ?? 0);
+  const pFlat = Number(
+    rec.p_neutral ?? rec.p_flat ?? rec.probabilities?.neutral ?? 0
+  );
+  const pDown = Number(rec.p_down ?? rec.probabilities?.down ?? 0);
+
+  let decision: "BUY" | "SELL" | "NO TRADE" = "NO TRADE";
+  if (pUp > pFlat && pUp > pDown) {
+    decision = "BUY";
+  } else if (pDown > pFlat && pDown > pUp) {
+    decision = "SELL";
+  }
+
+  if (decision === "NO TRADE") {
+    return { checked: true, decision, pUp, pFlat, pDown, sent: false };
+  }
+
+  const candleTs = String(
+    rec.as_of_candle ?? rec.generated_at ?? new Date().toISOString().slice(0, 13)
+  );
+  const dedupeKey = `${candleTs}:${decision}`;
+  if (cfg.lastSentKeys["live_1h_prob_alert"] === dedupeKey) {
+    return { checked: true, decision, pUp, pFlat, pDown, sent: false };
+  }
+
+  const px = rec.current_price ?? rec.price_now ?? rec.entry_price;
+  const title = `AURUM XAU/USD 1H ${decision} - Prob ${decision === "BUY" ? "Up" : "Down"} Highest`;
+  const lines = [
+    `1H Decision: ${decision}`,
+    `P(Up): ${(pUp * 100).toFixed(1)}% | P(Flat): ${(pFlat * 100).toFixed(1)}% | P(Down): ${(pDown * 100).toFixed(1)}%`,
+    px != null ? `Price: $${Number(px).toFixed(2)}` : null,
+    `Candle: ${candleTs}`,
+  ].filter(Boolean);
+
+  const results = await deliverPhoneNotification(
+    cfg,
+    title,
+    lines.join("\n"),
+    "high"
+  );
+  const sent = results.some((r) => r.ok);
+  if (sent) {
+    cfg.lastSentKeys["live_1h_prob_alert"] = dedupeKey;
+    saveAlertsConfig(cfg);
+    log?.info("phone_alert_1h_sent", {
+      decision,
+      candleTs,
+      pUp,
+      pFlat,
+      pDown,
+    });
+  }
+  return { checked: true, decision, pUp, pFlat, pDown, sent };
+}
+
+export function createReviewRouter(log: Logger, mlServiceUrl = ""): Router {
   const router = Router();
 
   router.get("/snapshot", (_req, res) => {
@@ -288,10 +385,14 @@ export function createReviewRouter(log: Logger): Router {
       });
       const snapshot = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf-8"));
       const deliveries = await dispatchAlertsForSnapshot(snapshot, log);
+      const live1h = mlServiceUrl
+        ? await checkAndAlertLive1hProb(mlServiceUrl, log)
+        : null;
       res.json({
         ok: true,
         data: snapshot,
         deliveries,
+        live1h,
       });
     } catch (err) {
       res.status(500).json({
