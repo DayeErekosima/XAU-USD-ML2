@@ -656,34 +656,34 @@ export function ReviewAlertsPage({ gatewayBaseUrl }: ReviewAlertsPageProps) {
         </div>
 
         {/* Which Engines Alert */}
-        {snapshot ? (
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <span className="text-xs text-[#8B95A5]">Alert on engines:</span>
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 text-xs text-white cursor-pointer">
-              <input
-                type="checkbox"
-                checked={alerts.enabledEngines.includes("live_1h_prob_alert")}
-                onChange={() => toggleEngine("live_1h_prob_alert")}
-                className="accent-[#10B981]"
-              />
-              <span>1H Live Prob (Up &gt; Flat &amp; Down / Vice Versa)</span>
-            </label>
-            {snapshot.engines.map((eng) => (
-              <label
-                key={eng.id}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#111622] border border-white/[0.06] text-xs text-white cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={alerts.enabledEngines.includes(eng.id)}
-                  onChange={() => toggleEngine(eng.id)}
-                  className="accent-[#10B981]"
-                />
-                <span>{eng.name}</span>
-              </label>
-            ))}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <span className="text-xs text-[#8B95A5]">Alert on engines:</span>
+          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 text-xs text-white cursor-pointer">
+            <input
+              type="checkbox"
+              checked={alerts.enabledEngines.includes("live_1h_prob_alert")}
+              onChange={() => toggleEngine("live_1h_prob_alert")}
+              className="accent-[#10B981]"
+            />
+            <span>1H Live Prob (Up &gt; Flat &amp; Down / Vice Versa)</span>
+          </label>
+          {snapshot
+            ? snapshot.engines.map((eng) => (
+                <label
+                  key={eng.id}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#111622] border border-white/[0.06] text-xs text-white cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={alerts.enabledEngines.includes(eng.id)}
+                    onChange={() => toggleEngine(eng.id)}
+                    className="accent-[#10B981]"
+                  />
+                  <span>{eng.name}</span>
+                </label>
+              ))
+            : null}
+        </div>
 
         {/* Action Buttons + Feedback */}
         <div className="flex flex-wrap items-center gap-3">
