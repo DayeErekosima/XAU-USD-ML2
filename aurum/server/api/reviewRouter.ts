@@ -125,11 +125,12 @@ export async function deliverPhoneNotification(
   if (cfg.ntfyEnabled && cfg.ntfyTopic.trim()) {
     const base = (cfg.ntfyServer || "https://ntfy.sh").replace(/\/+$/, "");
     const url = `${base}/${encodeURIComponent(cfg.ntfyTopic.trim())}`;
+    const safeTitle = title.replace(/[^\x20-\x7E]/g, "-");
     try {
       const resp = await fetch(url, {
         method: "POST",
         headers: {
-          Title: title,
+          Title: safeTitle,
           Priority: priority,
           Tags: "chart_with_upwards_trend,bell",
         },
@@ -228,7 +229,7 @@ export async function dispatchAlertsForSnapshot(
     if (cfg.lastSentKeys[eng.id] === dedupeKey) continue;
 
     const lv = cur.levels;
-    const title = `AURUM XAU/USD ${cur.decision} — ${eng.name}`;
+    const title = `AURUM XAU/USD ${cur.decision} - ${eng.name}`;
     const lines = [
       `Decision: ${cur.decision} (${eng.timeframe})`,
       `Price Now: $${cur.price_now} | Up ${cur.p_up}% / Flat ${cur.p_flat}% / Down ${cur.p_down}%`,
@@ -366,7 +367,7 @@ export function createReviewRouter(log: Logger): Router {
       const cfg = loadAlertsConfig();
       const results = await deliverPhoneNotification(
         cfg,
-        "AURUM XAU/USD — Test Phone Alert",
+        "AURUM XAU/USD - Test Phone Alert",
         "Phone alerts are connected!\nYou will receive instant push notifications whenever a 15m Pullback, MTF H1+H4, Sniper Q98, or 4H Macro Sniper fires BUY or SELL (never NO TRADE).",
         "high"
       );
