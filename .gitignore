@@ -22,3 +22,11 @@ build/
 
 # OS files
 .DS_Store
+
+# Large historical datasets & local runtime journals/secrets
+NEXT_CANDLE_AI/data/raw/
+NEXT_CANDLE_AI/data/gold_ml_v2/
+NEXT_CANDLE_AI/data/datasets/*.html
+aurum/server/config/phone_alerts.json
+aurum/server/config/demo_executions.json
+aurum/server/config/rule_trade_meta.json

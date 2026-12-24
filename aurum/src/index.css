@@ -1,34 +1,49 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #090D16;
-  --color-surface: #0D121F;
-  --color-card: #111622;
-  --color-border: rgba(255, 255, 255, 0.07);
+  /* Core surfaces — separated by shade and spacing, not borders on every pill */
+  --color-canvas: #090B10;
+  --color-surface: #11141C;
+  --color-elevated: #181C27;
+  --color-hairline: rgba(255, 255, 255, 0.08);
+
+  /* Text hierarchy — retired #64748B; #8B95A5 is minimum muted contrast */
+  --color-ink: #F8FAFC;
+  --color-muted: #8B95A5;
+
+  /* Brand & semantic accents (paired with words/signs for colour-blind safety) */
   --color-gold: #D4AF37;
   --color-bullish: #10B981;
   --color-bearish: #F43F5E;
-  --color-muted: #8B95A5;
+  --color-warning: #F59E0B;
+
+  /* Single clean typeface — Inter with built-in Tailwind tabular-nums */
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Strict 4-step type scale (32, 18, 14, 12) — nothing smaller than 12px */
+  --text-hero: 2rem;
+  --text-hero--line-height: 2.35rem;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.5rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.35rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.1rem;
 }
 
 @layer base {
   html,
   body {
-    background-color: #090D16;
-    color: #F8FAFC;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     font-family: var(--font-sans);
+    font-size: 14px;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.12) #090D16;
+    scrollbar-color: rgba(255, 255, 255, 0.14) var(--color-canvas);
   }
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
 }

@@ -87,6 +87,16 @@ interface AlertsConfigState {
   enabledEngines: string[];
 }
 
+interface Live1hData {
+  timestamp: string;
+  price_now: number;
+  p_up: number;
+  p_flat: number;
+  p_down: number;
+  decision: "BUY" | "SELL" | "NO TRADE";
+  horizon: string;
+}
+
 interface ReviewAlertsPageProps {
   gatewayBaseUrl: string;
 }
@@ -120,6 +130,7 @@ function formatTs(iso: string) {
 export function ReviewAlertsPage({ gatewayBaseUrl }: ReviewAlertsPageProps) {
   const apiBase = gatewayBaseUrl.replace(/\/+$/, "");
   const [snapshot, setSnapshot] = useState<ReviewSnapshot | null>(null);
+  const [live1h, setLive1h] = useState<Live1hData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -161,6 +172,9 @@ export function ReviewAlertsPage({ gatewayBaseUrl }: ReviewAlertsPageProps) {
         throw new Error(json.error || `HTTP ${resp.status}`);
       }
       setSnapshot(json.data);
+      if (json.live1h) {
+        setLive1h(json.live1h);
+      }
       if (json.alertsConfig) {
         setAlerts(json.alertsConfig);
       }
@@ -264,13 +278,53 @@ export function ReviewAlertsPage({ gatewayBaseUrl }: ReviewAlertsPageProps) {
             : `HTTP ${resp.status}`);
         throw new Error(detail);
       }
-      const channels = (json.results || [])
+      const okChannels = (json.results || [])
         .filter((r: any) => r.ok)
-        .map((r: any) => r.channel)
-        .join(", ");
+        .map((r: any) => r.channel);
+      const failedChannels = (json.results || [])
+        .filter((r: any) => !r.ok)
+        .map((r: any) => `${r.channel} (${r.error || r.status})`);
+      const parts = [];
+      if (okChannels.length) parts.push(`Sent via ${okChannels.join(", ")}`);
+      if (failedChannels.length)
+        parts.push(`Failed: ${failedChannels.join("; ")}`);
       setAlertFeedback({
-        ok: true,
-        message: `Test push sent via ${channels}! Check your phone now.`,
+        ok: failedChannels.length === 0,
+        message: parts.join(" | ") || "Test alert sent!",
+      });
+    } catch (err) {
+      setAlertFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setTestingAlerts(false);
+    }
+  };
+
+  const handleReplayLast = async () => {
+    setTestingAlerts(true);
+    setAlertFeedback(null);
+    try {
+      const resp = await fetch(`${apiBase}/api/review/alerts/replay-last`, {
+        method: "POST",
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json.ok) {
+        throw new Error(json.error || `HTTP ${resp.status}`);
+      }
+      const okChannels = (json.results || [])
+        .filter((r: any) => r.ok)
+        .map((r: any) => r.channel);
+      const failedChannels = (json.results || [])
+        .filter((r: any) => !r.ok)
+        .map((r: any) => `${r.channel} (${r.error || r.status})`);
+      const parts = [];
+      if (okChannels.length) parts.push(`Replayed last setup via ${okChannels.join(", ")}`);
+      if (failedChannels.length) parts.push(`Failed: ${failedChannels.join("; ")}`);
+      setAlertFeedback({
+        ok: failedChannels.length === 0,
+        message: parts.join(" | "),
       });
     } catch (err) {
       setAlertFeedback({
@@ -334,6 +388,53 @@ export function ReviewAlertsPage({ gatewayBaseUrl }: ReviewAlertsPageProps) {
         <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 text-xs text-[#FCA5A5]">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
+        </div>
+      ) : null}
+
+      {/* Live 1H Probability Rule Card (Up > Flat & Down / Vice Versa) */}
+      {live1h ? (
+        <div
+          className={`bg-[#0C101B] border ${decisionStyles(live1h.decision).border} rounded-2xl p-5 flex flex-col gap-3`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[#10B981]/15 text-[#10B981]">
+                  LIVE 15m / 1H ML
+                </span>
+                <span className="text-[11px] text-[#94A3B8] font-medium">
+                  Automatic Phone Alert Every 15m Close
+                </span>
+              </div>
+              <h2 className="text-base font-semibold text-white mt-1">
+                1H Live Prob Rule (Up &gt; Flat &amp; Down → BUY | Down &gt; Flat &amp; Up → SELL)
+              </h2>
+            </div>
+            <div
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border font-mono text-xs font-bold ${decisionStyles(live1h.decision).pill}`}
+            >
+              {live1h.decision}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+              <span className="text-[#F87171]">DOWN {live1h.p_down.toFixed(1)}%</span>
+              <span className="text-[#94A3B8]">FLAT {live1h.p_flat.toFixed(1)}%</span>
+              <span className="text-[#10B981]">UP {live1h.p_up.toFixed(1)}%</span>
+            </div>
+            <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-white/[0.05]">
+              <div style={{ width: `${live1h.p_down}%` }} className="bg-[#EF4444]/85" />
+              <div style={{ width: `${live1h.p_flat}%` }} className="bg-[#64748B]/60" />
+              <div style={{ width: `${live1h.p_up}%` }} className="bg-[#10B981]/90" />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono text-[#64748B]">
+              <span>
+                Live Price: <strong className="text-white">${live1h.price_now.toFixed(2)}</strong>
+              </span>
+              <span>Candle: {formatTs(live1h.timestamp)}</span>
+            </div>
+          </div>
         </div>
       ) : null}
 
@@ -705,6 +806,16 @@ export function ReviewAlertsPage({ gatewayBaseUrl }: ReviewAlertsPageProps) {
           >
             <Send className="w-3.5 h-3.5 text-[#10B981]" />
             {testingAlerts ? "Sending..." : "Send Test Alert to Phone"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleReplayLast()}
+            disabled={testingAlerts}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#111622] hover:bg-white/[0.08] border border-[#10B981]/30 text-xs font-medium text-[#10B981] transition cursor-pointer disabled:opacity-50"
+          >
+            <BellRing className="w-3.5 h-3.5" />
+            Replay Last Real Trade Alert
           </button>
 
           {alertFeedback ? (

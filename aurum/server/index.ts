@@ -26,10 +26,7 @@ import {
   ok,
   utcNow,
 } from "./api/index.ts";
-import {
-  checkAndAlertLive1hProb,
-  createReviewRouter,
-} from "./api/reviewRouter.ts";
+import { createReviewRouter } from "./api/reviewRouter.ts";
 import {
   CreditBudgetManager,
   MarketDataManager,
@@ -75,6 +72,7 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
   oandaStream: OandaPricingStream;
   mlClient: MlServiceClient;
   contextService: ContextService;
+  demoTrader: OandaDemoTrader;
 } {
   const cfg = options.config ?? defaultConfig;
   const log = options.logger ?? defaultLogger;
@@ -174,7 +172,10 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
   });
 
   // Mount 3-Decision AI Review & Phone Alerts router (read-only / advisory, isolated from live AURUM)
-  app.use("/api/review", createReviewRouter(log, cfg.ML_SERVICE_URL));
+  app.use(
+    "/api/review",
+    createReviewRouter(log, cfg.ML_SERVICE_URL, cfg.ML_SERVICE_TOKEN)
+  );
 
   // Mount REST API under /api
   app.use(
@@ -202,8 +203,8 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
     onCandleClosed: (timeframe, candle) => {
       wsServer.broadcastCandleClosed(timeframe, candle);
       if (timeframe === "15min") {
+        // Audited 6-System Pure Rule-Based Engine (Gold + EUR/USD, Max 1 Open Trade, alerts ONLY when a trade is made)
         void demoTrader.checkAndExecuteLatest();
-        void checkAndAlertLive1hProb(cfg.ML_SERVICE_URL, log);
       }
     },
     onStatusChange: (status) => wsServer.broadcastStatus(status),
@@ -220,6 +221,10 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
     (livePayload) => {
       wsServer.broadcastPrice(livePayload);
       void demoTrader.manageOpenTradesPartialTpAndBreakeven(livePayload.bid, livePayload.ask);
+    },
+    (multiTick) => {
+      demoTrader.ingestStreamTick(multiTick);
+      wsServer.broadcastMultiPrice(multiTick);
     }
   );
 
@@ -236,14 +241,17 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
     oandaStream,
     mlClient,
     contextService,
+    demoTrader,
   };
 }
 
 async function startServer(): Promise<void> {
   const startedAtMs = Date.now();
-  const { app, pool, ingestionService, wsServer, oandaStream } =
+  // Zero-Supabase mode: pass pool=null so the 7-System Rule Engine uses OANDA Practice + local JSON only (0 GB Supabase Egress!)
+  const { app, pool, ingestionService, wsServer, oandaStream, demoTrader } =
     createGatewayApp({
       config: defaultConfig,
+      pool: null,
       logger: defaultLogger,
       startedAtMs,
     });
@@ -252,34 +260,33 @@ async function startServer(): Promise<void> {
     defaultLogger.warn("Configuration warning", { warning });
   }
 
-  // Attempt startup migrations when DATABASE_URL is configured; never crash boot on transient DB outage.
-  if (pool) {
-    try {
-      const migrationResult = await runGatewayMigrations(
-        pool,
-        MIGRATIONS_DIR,
-        defaultLogger
-      );
-      defaultLogger.info("Gateway migrations checked", {
-        applied: migrationResult.applied.length,
-        already_applied: migrationResult.alreadyApplied.length,
-        total: migrationResult.total,
-      });
-    } catch (err) {
-      defaultLogger.error("Gateway migration startup check failed", {
-        error: err instanceof Error ? err.message : String(err),
-      });
+  defaultLogger.info(
+    "Zero-Supabase mode active: 15s Supabase candle poller disabled (0 MB/day Supabase egress). Using OANDA Practice + local JSON."
+  );
+
+  // Lightweight 15-minute rule-scan clock (fires ~12s after every :00, :15, :30, :45 UTC candle close)
+  let lastRuleSlotKey = "";
+  const ruleClockTimer = setInterval(() => {
+    const now = new Date();
+    const min = now.getUTCMinutes();
+    const sec = now.getUTCSeconds();
+    if (min % 15 === 0 && sec >= 12) {
+      const slotKey = `${now.getUTCFullYear()}-${now.getUTCMonth()}-${now.getUTCDate()}-${now.getUTCHours()}-${min}`;
+      if (slotKey !== lastRuleSlotKey) {
+        lastRuleSlotKey = slotKey;
+        void demoTrader.checkAndExecuteLatest().then((res) => {
+          defaultLogger.info("15m 7-System rule scan completed", {
+            slotKey,
+            executed: res.executed,
+            status: res.status,
+            reason: res.reason,
+          });
+        });
+      }
     }
-  } else {
-    defaultLogger.info(
-      "DATABASE_URL not configured — starting gateway in unconfigured DB mode"
-    );
-  }
+  }, 10_000);
 
-  // Start internal 15s ingestion scheduler when SCHEDULER_MODE=internal (skipped in test)
-  ingestionService.startScheduler();
-
-  // Start OANDA HTTP pricing stream when OANDA_STREAM_ENABLED=true and credentials exist
+  // Start OANDA HTTP pricing stream (direct OANDA <-> local gateway, zero Supabase egress!)
   oandaStream.start();
 
   // Attach frontend serving: Vite dev middleware in non-production, built dist/ in production
@@ -309,7 +316,7 @@ async function startServer(): Promise<void> {
       env: defaultConfig.NODE_ENV,
       version: defaultConfig.APP_VERSION,
       provider: defaultConfig.MARKET_DATA_PROVIDER,
-      scheduler_mode: defaultConfig.SCHEDULER_MODE,
+      scheduler_mode: "rule_15m_zero_supabase",
       oanda_stream_enabled: defaultConfig.OANDA_STREAM_ENABLED,
       ws_path: "/ws",
     });
@@ -317,6 +324,7 @@ async function startServer(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     defaultLogger.info("Shutting down AURUM Gateway", { signal });
+    clearInterval(ruleClockTimer);
     oandaStream.stop();
     ingestionService.stopScheduler();
     await wsServer.close().catch(() => undefined);

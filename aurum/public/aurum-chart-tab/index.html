@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurum · Chart</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="ac" id="app">
+  <header class="ac-top">
+    <div class="avatar">A</div><i class="sep"></i>
+    <button class="btn strong" id="symbolBtn">XAUUSD</button><i class="sep"></i>
+    <div class="seg" id="timeframes"></div><i class="sep"></i>
+    <button class="btn" id="styleBtn" title="Candles or line"></button>
+    <button class="btn" id="smaBtn" title="Toggle 20 period moving average">Indicators: SMA 20</button>
+    <button class="btn on" id="rulesBtn" title="Show or hide signal arrows and setup notes">Signals</button>
+    <button class="btn" id="clearTopBtn" title="Remove all drawings (or right-click any line)">Clear drawings</button>
+    <span class="grow"></span>
+    <span class="badge" id="feedBadge">Live Demo</span>
+    <button class="btn" id="shotBtn" title="Save chart as PNG"></button>
+    <button class="btn" id="panelBtn" title="Show or hide watchlist"></button>
+  </header>
+  <nav class="ac-tools" id="tools"></nav>
+  <main class="ac-chart">
+    <canvas id="chart"></canvas>
+    <div class="legend">
+      <div><b id="title"></b> <span id="ohlc"></span></div>
+      <div class="quote">
+        <button class="sell"><span id="bid"></span><small>SELL</small></button>
+        <span id="spread"></span>
+        <button class="buy"><span id="ask"></span><small>BUY</small></button>
+      </div>
+    </div>
+  </main>
+  <aside class="ac-side">
+    <div class="side-head"><b><span class="flag"></span> Red list</b></div>
+    <div class="row head"><span>Symbol</span><span>Last</span><span>Chg</span><span>Chg%</span></div>
+    <div id="watchlist"></div>
+    <div class="detail" id="detail"></div>
+    <div class="rule-panel" id="rulePanel"></div>
+  </aside>
+  <nav class="ac-rail" id="rail"></nav>
+  <footer class="ac-bottom">
+    <div class="seg" id="ranges"></div><span class="grow"></span><span id="clock"></span>
+  </footer>
+</div>
+<script src="data.js"></script>
+<script src="chart.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

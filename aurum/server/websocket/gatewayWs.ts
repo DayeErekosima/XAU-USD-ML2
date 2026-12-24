@@ -273,6 +273,19 @@ export class GatewayWebSocketServer {
     this.broadcastRaw(serializeWsMessage("price", payload));
   }
 
+  broadcastMultiPrice(payload: {
+    instrument: string;
+    bid: number;
+    ask: number;
+    mid: number;
+    spread: number;
+    tradeable: boolean;
+    providerTimestamp: string;
+  }): void {
+    if (this.wss.clients.size === 0) return;
+    this.broadcastRaw(serializeWsMessage("multi_price", payload));
+  }
+
   broadcastCandleClosed(timeframe: StoredTimeframe, candle: Candle): void {
     if (this.wss.clients.size === 0) return;
     const payload: WsCandleClosedPayload = { timeframe, candle };

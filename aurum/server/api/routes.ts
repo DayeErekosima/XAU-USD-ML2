@@ -1301,35 +1301,18 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     );
   });
 
-  router.post("/execution/config", (req, res) => {
-    if (!deps.demoTrader) {
-      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
-      return;
-    }
-    try {
-      const { enabled, risk_pct } = req.body ?? {};
-      const updated = deps.demoTrader.setConfig({
-        enabled: typeof enabled === "boolean" ? enabled : undefined,
-        risk_pct: typeof risk_pct === "number" ? risk_pct : undefined,
-      });
-      const now = utcNow();
-      res.json(
-        ok(updated, {
-          data_status: "LIVE",
-          source: "oanda:practice",
-          as_of: now,
-          generated_at: now,
-          notes: [],
-        })
-      );
-    } catch (err) {
-      res.status(400).json(
-        fail("VALIDATION_ERROR", err instanceof Error ? err.message : "Invalid config", { retryable: false })
-      );
-    }
+  // Legacy coupled endpoint disabled so old tabs cannot bypass expected_version or re-arm during risk change
+  router.post("/execution/config", (_req, res) => {
+    res.status(410).json(
+      fail(
+        "VALIDATION_ERROR",
+        "Deprecated endpoint. Refresh your browser tab (use /api/execution/arm, /api/execution/pause, or PATCH /api/execution/risk).",
+        { retryable: false }
+      )
+    );
   });
 
-  router.post("/execution/close-position", async (_req, res) => {
+  const handleCloseAllRoute = async (_req: Request, res: Response) => {
     if (!deps.demoTrader) {
       res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
       return;
@@ -1351,6 +1334,138 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
         fail("INTERNAL", err instanceof Error ? logger.redact(err.message) : "Close failed", { retryable: true })
       );
     }
+  };
+
+  router.post("/execution/close", handleCloseAllRoute);
+  router.post("/execution/close-position", handleCloseAllRoute);
+
+  router.get("/execution/rule-overview", async (_req, res) => {
+    if (!deps.demoTrader) {
+      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
+      return;
+    }
+    const overview = await deps.demoTrader.getMultiPairOverview();
+    const now = utcNow();
+    res.json(
+      ok(overview, {
+        data_status: overview.configured ? "LIVE" : "NOT_CONFIGURED",
+        source: "oanda:practice",
+        as_of: now,
+        generated_at: now,
+        notes: [],
+      })
+    );
+  });
+
+  // Safe separate intent endpoints (prevent stale tab from re-arming during risk change!)
+  router.post("/execution/arm", async (req, res) => {
+    if (!deps.demoTrader) {
+      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
+      return;
+    }
+    const expected = typeof req.body?.expected_version === "number" ? req.body.expected_version : undefined;
+    const result = await deps.demoTrader.armAutoTrade(expected);
+    const now = utcNow();
+    if (!result.ok) {
+      const code = result.status === 409 ? "VALIDATION_ERROR" : "UNAVAILABLE";
+      res.status(result.status).json(fail(code, result.error || "Failed to arm auto-trade.", { retryable: result.status !== 409 }));
+      return;
+    }
+    res.json(ok(result, { data_status: "LIVE", source: "oanda:practice", as_of: now, generated_at: now, notes: [] }));
+  });
+
+  router.post("/execution/pause", (_req, res) => {
+    if (!deps.demoTrader) {
+      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
+      return;
+    }
+    const result = deps.demoTrader.pauseAutoTrade();
+    const now = utcNow();
+    res.json(ok(result, { data_status: "LIVE", source: "oanda:practice", as_of: now, generated_at: now, notes: [] }));
+  });
+
+  router.patch("/execution/risk", (req, res) => {
+    if (!deps.demoTrader) {
+      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
+      return;
+    }
+    const riskPct = Number(req.body?.risk_pct);
+    const expected = typeof req.body?.expected_version === "number" ? req.body.expected_version : undefined;
+    const result = deps.demoTrader.setRiskPctOnly(riskPct, expected);
+    const now = utcNow();
+    if (!result.ok) {
+      res.status(result.status).json(fail("VALIDATION_ERROR", result.error || "Failed to update risk.", { retryable: false }));
+      return;
+    }
+    res.json(ok(result, { data_status: "LIVE", source: "oanda:practice", as_of: now, generated_at: now, notes: [] }));
+  });
+
+  router.get("/execution/live-prices", async (_req, res) => {
+    if (!deps.demoTrader) {
+      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
+      return;
+    }
+    const result = await deps.demoTrader.getLivePrices();
+    const now = utcNow();
+    if (!result.ok) {
+      res.status(502).json(fail("UNAVAILABLE", "Live broker prices unavailable.", { retryable: true }));
+      return;
+    }
+    res.json(ok(result.prices, { data_status: "LIVE", source: "oanda:practice", as_of: now, generated_at: now, notes: [] }));
+  });
+
+  router.get("/execution/chart-candles", async (req, res) => {
+    if (!deps.demoTrader) {
+      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
+      return;
+    }
+    const symbol = String(req.query.symbol ?? "XAU_USD");
+    const tf = String(req.query.tf ?? "1h");
+    const result = await deps.demoTrader.getChartCandles(symbol, tf);
+    const now = utcNow();
+    if (!result.ok) {
+      res.status(502).json(fail("UNAVAILABLE", result.error || "Failed to load candles.", { retryable: true }));
+      return;
+    }
+    res.json(ok(result, { data_status: "LIVE", source: "oanda:practice", as_of: now, generated_at: now, notes: [] }));
+  });
+
+  router.get("/execution/chart-rules", async (req, res) => {
+    if (!deps.demoTrader) {
+      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
+      return;
+    }
+    const symbol = String(req.query.symbol ?? "XAU_USD");
+    const result = await deps.demoTrader.getChartRuleHighlights(symbol);
+    const now = utcNow();
+    if (!result?.ok) {
+      res.status(502).json(fail("UNAVAILABLE", result?.error || "Failed to scan rule highlights.", { retryable: true }));
+      return;
+    }
+    res.json(ok(result, { data_status: "LIVE", source: "aurum:rule-scanner", as_of: now, generated_at: now, notes: [] }));
+  });
+
+  router.get("/execution/gold-ml-outlook", async (req, res) => {
+    if (!deps.demoTrader) {
+      res.status(503).json(fail("NOT_CONFIGURED", "Demo trader module not mounted.", { retryable: false }));
+      return;
+    }
+    const force = req.query.refresh === "1" || req.query.refresh === "true";
+    const result = await deps.demoTrader.getGoldMlOutlook(force);
+    const now = utcNow();
+    if (!result?.ok) {
+      res.status(502).json(fail("UNAVAILABLE", result?.error || "Failed to load Gold ML outlook.", { retryable: true }));
+      return;
+    }
+    res.json(
+      ok(result, {
+        data_status: "LIVE",
+        source: "gold-ml-v2:wf18m",
+        as_of: result.generated_at ?? now,
+        generated_at: now,
+        notes: ["Read-only human decision aid — does not place or veto auto-trades."],
+      })
+    );
   });
 
   router.post("/execution/check-now", async (_req, res) => {

@@ -157,7 +157,8 @@ export async function deliverPhoneNotification(
     cfg.telegramBotToken.trim() &&
     cfg.telegramChatId.trim()
   ) {
-    const url = `https://api.telegram.org/bot${cfg.telegramBotToken.trim()}/sendMessage`;
+    const cleanToken = cfg.telegramBotToken.trim().replace(/^bot/i, "");
+    const url = `https://api.telegram.org/bot${cleanToken}/sendMessage`;
     try {
       const resp = await fetch(url, {
         method: "POST",
@@ -256,6 +257,7 @@ export async function dispatchAlertsForSnapshot(
 
 export async function checkAndAlertLive1hProb(
   mlServiceUrl: string,
+  mlServiceToken = "",
   log?: Logger
 ): Promise<{
   checked: boolean;
@@ -264,36 +266,73 @@ export async function checkAndAlertLive1hProb(
   pFlat?: number;
   pDown?: number;
   sent?: boolean;
+  reason?: string;
 }> {
   const cfg = loadAlertsConfig();
   if (!cfg.enabled || !cfg.enabledEngines.includes("live_1h_prob_alert")) {
-    return { checked: false, decision: "NO TRADE" };
+    return {
+      checked: false,
+      decision: "NO TRADE",
+      reason: "Phone alerts or 1H Live Prob engine disabled",
+    };
   }
 
-  const base = mlServiceUrl.replace(/\/+$/, "");
+  const base = (mlServiceUrl || "").trim().replace(/\/+$/, "");
+  if (!base) {
+    return { checked: false, decision: "NO TRADE", reason: "ML_SERVICE_URL missing" };
+  }
+
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (mlServiceToken.trim()) {
+    headers["X-Service-Token"] = mlServiceToken.trim();
+  }
+
   let rec: any = null;
-  for (const horizon of ["1h", "15min"]) {
-    try {
-      const resp = await fetch(
-        `${base}/v1/predictions/latest?horizon=${horizon}`,
-        { signal: AbortSignal.timeout(6_000) }
-      );
-      if (!resp.ok) continue;
+  // 1. Trigger/fetch fresh 15min prediction (which carries the 1H ML Bias P(Up)/P(Flat)/P(Down))
+  try {
+    const resp = await fetch(`${base}/v1/predictions/run?horizon=both`, {
+      method: "POST",
+      headers,
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (resp.ok) {
       const body = await resp.json();
-      const candidate = body?.data ?? body;
-      if (
-        candidate &&
-        (candidate.p_up != null || candidate.probabilities?.up != null)
-      ) {
-        rec = candidate;
-        break;
+      const m15 = body?.data?.["15min"];
+      if (m15 && (m15.p_up != null || m15.probabilities?.up != null)) {
+        rec = m15;
       }
-    } catch {
-      // try next horizon
+    }
+  } catch {
+    // Fall through to GET latest
+  }
+
+  // 2. Fallback to GET /v1/predictions/latest
+  if (!rec) {
+    for (const horizon of ["15min", "1h"]) {
+      try {
+        const resp = await fetch(
+          `${base}/v1/predictions/latest?horizon=${horizon}`,
+          { headers, signal: AbortSignal.timeout(8_000) }
+        );
+        if (!resp.ok) continue;
+        const body = await resp.json();
+        const candidate = body?.data ?? body;
+        if (
+          candidate &&
+          (candidate.p_up != null || candidate.probabilities?.up != null)
+        ) {
+          rec = candidate;
+          break;
+        }
+      } catch {
+        // try next horizon
+      }
     }
   }
 
-  if (!rec) return { checked: false, decision: "NO TRADE" };
+  if (!rec) {
+    return { checked: false, decision: "NO TRADE", reason: "No prediction returned by ml-service" };
+  }
 
   const pUp = Number(rec.p_up ?? rec.probabilities?.up ?? 0);
   const pFlat = Number(
@@ -309,21 +348,28 @@ export async function checkAndAlertLive1hProb(
   }
 
   if (decision === "NO TRADE") {
-    return { checked: true, decision, pUp, pFlat, pDown, sent: false };
+    return { checked: true, decision, pUp, pFlat, pDown, sent: false, reason: "P(Flat) is highest" };
   }
 
   const candleTs = String(
-    rec.as_of_candle ?? rec.generated_at ?? new Date().toISOString().slice(0, 13)
+    rec.reference_candle_ts ??
+      rec.as_of_candle ??
+      rec.generated_at ??
+      new Date().toISOString().slice(0, 16)
   );
   const dedupeKey = `${candleTs}:${decision}`;
   if (cfg.lastSentKeys["live_1h_prob_alert"] === dedupeKey) {
-    return { checked: true, decision, pUp, pFlat, pDown, sent: false };
+    return { checked: true, decision, pUp, pFlat, pDown, sent: false, reason: "Already alerted for this 15m candle" };
   }
 
-  const px = rec.current_price ?? rec.price_now ?? rec.entry_price;
-  const title = `AURUM XAU/USD 1H ${decision} - Prob ${decision === "BUY" ? "Up" : "Down"} Highest`;
+  const px =
+    rec.reference_price ??
+    rec.current_price ??
+    rec.price_now ??
+    rec.entry_price;
+  const title = `AURUM XAU/USD 15m/1H ${decision} - Prob ${decision === "BUY" ? "Up" : "Down"} Highest`;
   const lines = [
-    `1H Decision: ${decision}`,
+    `Decision: ${decision} (15m Close / 1H Prob)`,
     `P(Up): ${(pUp * 100).toFixed(1)}% | P(Flat): ${(pFlat * 100).toFixed(1)}% | P(Down): ${(pDown * 100).toFixed(1)}%`,
     px != null ? `Price: $${Number(px).toFixed(2)}` : null,
     `Candle: ${candleTs}`,
@@ -350,10 +396,66 @@ export async function checkAndAlertLive1hProb(
   return { checked: true, decision, pUp, pFlat, pDown, sent };
 }
 
-export function createReviewRouter(log: Logger, mlServiceUrl = ""): Router {
+async function fetchLive1hSnapshot(
+  mlServiceUrl: string,
+  mlServiceToken: string
+) {
+  const base = (mlServiceUrl || "").trim().replace(/\/+$/, "");
+  if (!base) return null;
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (mlServiceToken.trim()) {
+    headers["X-Service-Token"] = mlServiceToken.trim();
+  }
+  for (const horizon of ["15min", "1h"]) {
+    try {
+      const resp = await fetch(
+        `${base}/v1/predictions/latest?horizon=${horizon}`,
+        { headers, signal: AbortSignal.timeout(5_000) }
+      );
+      if (!resp.ok) continue;
+      const body = await resp.json();
+      const rec = body?.data ?? body;
+      if (rec && (rec.p_up != null || rec.probabilities?.up != null)) {
+        const pUp = Number(rec.p_up ?? rec.probabilities?.up ?? 0);
+        const pFlat = Number(
+          rec.p_neutral ?? rec.p_flat ?? rec.probabilities?.neutral ?? 0
+        );
+        const pDown = Number(rec.p_down ?? rec.probabilities?.down ?? 0);
+        let decision: "BUY" | "SELL" | "NO TRADE" = "NO TRADE";
+        if (pUp > pFlat && pUp > pDown) decision = "BUY";
+        else if (pDown > pFlat && pDown > pUp) decision = "SELL";
+        return {
+          timestamp: String(
+            rec.reference_candle_ts ??
+              rec.as_of_candle ??
+              rec.generated_at ??
+              new Date().toISOString()
+          ),
+          price_now: Number(
+            rec.reference_price ?? rec.current_price ?? rec.price_now ?? 0
+          ),
+          p_up: Number((pUp * 100).toFixed(1)),
+          p_flat: Number((pFlat * 100).toFixed(1)),
+          p_down: Number((pDown * 100).toFixed(1)),
+          decision,
+          horizon,
+        };
+      }
+    } catch {
+      // try next horizon
+    }
+  }
+  return null;
+}
+
+export function createReviewRouter(
+  log: Logger,
+  mlServiceUrl = "",
+  mlServiceToken = ""
+): Router {
   const router = Router();
 
-  router.get("/snapshot", (_req, res) => {
+  router.get("/snapshot", async (_req, res) => {
     try {
       if (!fs.existsSync(SNAPSHOT_PATH)) {
         res.status(404).json({
@@ -363,9 +465,11 @@ export function createReviewRouter(log: Logger, mlServiceUrl = ""): Router {
         return;
       }
       const snapshot = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf-8"));
+      const live1h = await fetchLive1hSnapshot(mlServiceUrl, mlServiceToken);
       res.json({
         ok: true,
         data: snapshot,
+        live1h,
         alertsConfig: sanitizeConfigForClient(loadAlertsConfig()),
       });
     } catch (err) {
@@ -386,7 +490,7 @@ export function createReviewRouter(log: Logger, mlServiceUrl = ""): Router {
       const snapshot = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf-8"));
       const deliveries = await dispatchAlertsForSnapshot(snapshot, log);
       const live1h = mlServiceUrl
-        ? await checkAndAlertLive1hProb(mlServiceUrl, log)
+        ? await checkAndAlertLive1hProb(mlServiceUrl, mlServiceToken, log)
         : null;
       res.json({
         ok: true,
@@ -484,6 +588,51 @@ export function createReviewRouter(log: Logger, mlServiceUrl = ""): Router {
         ok: results.some((r) => r.ok),
         results,
       });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
+  router.post("/alerts/replay-last", async (_req, res) => {
+    try {
+      const cfg = loadAlertsConfig();
+      if (!fs.existsSync(SNAPSHOT_PATH)) {
+        res.status(404).json({ ok: false, error: "Snapshot not found." });
+        return;
+      }
+      const snapshot = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf-8"));
+      const primary = snapshot.engines?.[0];
+      const ls = primary?.last_signal;
+      if (!ls) {
+        res.status(404).json({ ok: false, error: "No recent signal to replay." });
+        return;
+      }
+      const lv = ls.levels;
+      const title = `AURUM REPLAY ${ls.decision} - ${primary.name}`;
+      const body = [
+        `[REPLAY OF LAST REAL SETUP]`,
+        `Decision: ${ls.decision} (${primary.timeframe}) | Confidence: ${ls.confidence}%`,
+        `Price: $${ls.price_now}`,
+        lv
+          ? `Entry (${lv.entry_type}): $${lv.entry} | SL: $${lv.sl} | 50% TP1 (+1R): $${lv.partial_tp_50} | Full TP: $${lv.full_tp}`
+          : "",
+        `Original Candle: ${ls.timestamp}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const results = await deliverPhoneNotification(cfg, title, body, "high");
+      if (results.length === 0) {
+        res.status(400).json({
+          ok: false,
+          error:
+            "No notification channel configured. Enter an ntfy topic or Telegram Bot Token + Chat ID and click Save Settings first.",
+        });
+        return;
+      }
+      res.json({ ok: results.some((r) => r.ok), results });
     } catch (err) {
       res.status(500).json({
         ok: false,

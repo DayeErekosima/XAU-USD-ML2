@@ -16,6 +16,26 @@ export interface OandaStreamRawMessage {
   status?: string;
 }
 
+export const STREAM_INSTRUMENTS = [
+  "XAU_USD",
+  "EUR_USD",
+  "GBP_JPY",
+  "USD_JPY",
+  "NAS100_USD",
+] as const;
+
+export type StreamInstrument = (typeof STREAM_INSTRUMENTS)[number];
+
+export interface MultiMarketStreamTick {
+  instrument: StreamInstrument;
+  bid: number;
+  ask: number;
+  mid: number;
+  spread: number;
+  tradeable: boolean;
+  providerTimestamp: string;
+}
+
 export interface ParsedOandaStreamTick {
   symbol: typeof SYMBOL;
   bid: number;
@@ -125,6 +145,45 @@ export function parseOandaStreamPrice(
 }
 
 /**
+ * Validates and normalizes an OANDA streaming PRICE message for any of the 5 Aurum instruments.
+ */
+export function parseOandaMultiStreamPrice(
+  msg: OandaStreamRawMessage
+): MultiMarketStreamTick | null {
+  if (msg.type !== "PRICE") return null;
+  const inst = msg.instrument as StreamInstrument | undefined;
+  if (!inst || !(STREAM_INSTRUMENTS as readonly string[]).includes(inst)) {
+    return null;
+  }
+
+  const rawBid = msg.bids?.[0]?.price ?? msg.closeoutBid;
+  const rawAsk = msg.asks?.[0]?.price ?? msg.closeoutAsk;
+  if (!rawBid || !rawAsk) return null;
+
+  const bid = Number(rawBid);
+  const ask = Number(rawAsk);
+  if (!Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask <= 0) {
+    return null;
+  }
+  if (ask < bid) return null;
+
+  const parsedTime = msg.time ? new Date(msg.time) : new Date();
+  if (Number.isNaN(parsedTime.getTime())) return null;
+
+  const tradeable = Boolean(msg.tradeable ?? (msg.status === "tradeable"));
+
+  return {
+    instrument: inst,
+    bid: round5(bid),
+    ask: round5(ask),
+    mid: round5((bid + ask) / 2),
+    spread: round5(ask - bid),
+    tradeable,
+    providerTimestamp: parsedTime.toISOString(),
+  };
+}
+
+/**
  * Deterministic exponential backoff for OANDA stream reconnects: 2s -> 4s -> 8s -> 16s -> 30s.
  */
 export function computeOandaStreamBackoffMs(attempt: number): number {
@@ -141,7 +200,7 @@ export function buildOandaStreamUrl(
     env === "live"
       ? "https://stream-fxtrade.oanda.com"
       : "https://stream-fxpractice.oanda.com";
-  return `${host}/v3/accounts/${encodeURIComponent(accountId)}/pricing/stream?instruments=XAU_USD`;
+  return `${host}/v3/accounts/${encodeURIComponent(accountId)}/pricing/stream?instruments=${STREAM_INSTRUMENTS.join(",")}`;
 }
 
 export class OandaPricingStream {
@@ -150,13 +209,15 @@ export class OandaPricingStream {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private attempt = 0;
   private lastBroadcastAtMs = 0;
-  private readonly minBroadcastIntervalMs = 250; // max 4/sec
+  private readonly lastMultiBroadcastByInst = new Map<StreamInstrument, number>();
+  private readonly minBroadcastIntervalMs = 150; // ~6.5 fluid ticks/sec per pair
 
   constructor(
     private readonly config: AppConfig,
     private readonly ingestionService: MarketIngestionService,
     private readonly logger: Logger,
-    private readonly onLivePrice: (payload: MarketPricePayload) => void
+    private readonly onLivePrice: (payload: MarketPricePayload) => void,
+    private readonly onMultiPrice?: (tick: MultiMarketStreamTick) => void
   ) {}
 
   isEnabled(): boolean {
@@ -172,8 +233,9 @@ export class OandaPricingStream {
     if (!this.isEnabled() || this.running) return;
     this.running = true;
     this.attempt = 0;
-    this.logger.info("Starting OANDA HTTP pricing stream for XAU_USD", {
+    this.logger.info("Starting OANDA HTTP pricing stream for 5 Aurum markets", {
       env: this.config.OANDA_ENV,
+      instruments: STREAM_INSTRUMENTS,
     });
     void this.connectLoop();
   }
@@ -276,22 +338,33 @@ export class OandaPricingStream {
       return;
     }
 
-    const tick = parseOandaStreamPrice(msg);
-    if (!tick) return;
+    const multiTick = parseOandaMultiStreamPrice(msg);
+    if (!multiTick) return;
 
     this.attempt = 0;
-    const payload = this.ingestionService.applyLiveStreamPrice({
-      bid: tick.bid,
-      ask: tick.ask,
-      mid: tick.mid,
-      spread: tick.spread,
-      providerTimestamp: tick.providerTimestamp,
-    });
-
     const nowMs = Date.now();
-    if (nowMs - this.lastBroadcastAtMs >= this.minBroadcastIntervalMs) {
-      this.lastBroadcastAtMs = nowMs;
-      this.onLivePrice(payload);
+
+    if (this.onMultiPrice) {
+      const prevInstMs = this.lastMultiBroadcastByInst.get(multiTick.instrument) ?? 0;
+      if (nowMs - prevInstMs >= this.minBroadcastIntervalMs) {
+        this.lastMultiBroadcastByInst.set(multiTick.instrument, nowMs);
+        this.onMultiPrice(multiTick);
+      }
+    }
+
+    if (multiTick.instrument === "XAU_USD") {
+      const payload = this.ingestionService.applyLiveStreamPrice({
+        bid: multiTick.bid,
+        ask: multiTick.ask,
+        mid: multiTick.mid,
+        spread: multiTick.spread,
+        providerTimestamp: multiTick.providerTimestamp,
+      });
+
+      if (nowMs - this.lastBroadcastAtMs >= this.minBroadcastIntervalMs) {
+        this.lastBroadcastAtMs = nowMs;
+        this.onLivePrice(payload);
+      }
     }
   }
 }
