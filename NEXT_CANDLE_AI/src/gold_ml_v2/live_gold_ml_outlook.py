@@ -29,7 +29,7 @@ from src.zones.test_eurusd_sellside_sweep import build_sweep_mask
 
 warnings.filterwarnings("ignore")
 
-ROOT = Path("/Users/daye/Documents/CODE WORK/GOLD PREDICTOR")
+ROOT = Path(__file__).resolve().parents[3]
 MODEL_DIR = ROOT / "NEXT_CANDLE_AI" / "models" / "gold_ml_v2"
 
 
@@ -214,10 +214,11 @@ def build_latest_row(
 
 
 def main() -> None:
-    token = os.environ.get("OANDA_API_TOKEN", "").strip()
-    if not token:
-        print(json.dumps({"ok": False, "error": "OANDA_API_TOKEN missing"}))
+    from src.zones.capital_candles import has_capital_credentials
+    if not has_capital_credentials():
+        print(json.dumps({"ok": False, "error": "Capital.com credentials missing"}))
         sys.exit(1)
+    token = ""
 
     try:
         xau_15 = fetch_oanda_candles("XAU_USD", "M15", 400, token)

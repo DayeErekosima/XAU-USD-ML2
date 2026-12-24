@@ -12,3 +12,4 @@ export {
   type OandaStreamRawMessage,
   type ParsedOandaStreamTick,
 } from "./oandaStream.ts";
+export { CapitalPricingPoller } from "./capitalStream.ts";

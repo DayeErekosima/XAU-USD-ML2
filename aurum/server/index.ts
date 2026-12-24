@@ -37,11 +37,11 @@ import {
   type MarketDataProvider,
 } from "./market_data/index.ts";
 import { ContextService } from "./context/index.ts";
-import { OandaDemoTrader } from "./execution/oandaDemoTrader.ts";
+import { CapitalDemoTrader } from "./execution/capitalDemoTrader.ts";
 import { MlServiceClient } from "./ml_client/index.ts";
 import {
+  CapitalPricingPoller,
   GatewayWebSocketServer,
-  OandaPricingStream,
 } from "./websocket/index.ts";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -69,10 +69,10 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
   marketManager: MarketDataManager;
   ingestionService: MarketIngestionService;
   wsServer: GatewayWebSocketServer;
-  oandaStream: OandaPricingStream;
+  capitalPoller: CapitalPricingPoller;
   mlClient: MlServiceClient;
   contextService: ContextService;
-  demoTrader: OandaDemoTrader;
+  demoTrader: CapitalDemoTrader;
 } {
   const cfg = options.config ?? defaultConfig;
   const log = options.logger ?? defaultLogger;
@@ -131,7 +131,7 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
   const mlClient = options.mlClient ?? new MlServiceClient(cfg, log);
   const contextService =
     options.contextService ?? new ContextService(cfg, pool, log);
-  const demoTrader = new OandaDemoTrader(cfg, pool, log, contextService);
+  const demoTrader = new CapitalDemoTrader(cfg, pool, log, contextService);
   ingestionService.setContextService(contextService);
 
   const app = express();
@@ -214,19 +214,7 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
     },
   });
 
-  const oandaStream = new OandaPricingStream(
-    cfg,
-    ingestionService,
-    log,
-    (livePayload) => {
-      wsServer.broadcastPrice(livePayload);
-      void demoTrader.manageOpenTradesPartialTpAndBreakeven(livePayload.bid, livePayload.ask);
-    },
-    (multiTick) => {
-      demoTrader.ingestStreamTick(multiTick);
-      wsServer.broadcastMultiPrice(multiTick);
-    }
-  );
+  const capitalPoller = new CapitalPricingPoller(demoTrader, wsServer, log, 1_500);
 
   // Unknown /api/* routes always return a structured JSON envelope
   app.use("/api", apiNotFoundMiddleware);
@@ -238,7 +226,7 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
     marketManager,
     ingestionService,
     wsServer,
-    oandaStream,
+    capitalPoller,
     mlClient,
     contextService,
     demoTrader,
@@ -247,8 +235,8 @@ export function createGatewayApp(options: GatewayAppOptions = {}): {
 
 async function startServer(): Promise<void> {
   const startedAtMs = Date.now();
-  // Zero-Supabase mode: pass pool=null so the 7-System Rule Engine uses OANDA Practice + local JSON only (0 GB Supabase Egress!)
-  const { app, pool, ingestionService, wsServer, oandaStream, demoTrader } =
+  // Zero-Supabase mode: pass pool=null so the 27-Rule Engine uses Capital.com Demo + local JSON only
+  const { app, pool, ingestionService, wsServer, capitalPoller, demoTrader } =
     createGatewayApp({
       config: defaultConfig,
       pool: null,
@@ -261,7 +249,7 @@ async function startServer(): Promise<void> {
   }
 
   defaultLogger.info(
-    "Zero-Supabase mode active: 15s Supabase candle poller disabled (0 MB/day Supabase egress). Using OANDA Practice + local JSON."
+    "Aurum Capital.com Edition active (Zero-Supabase mode). Using Capital.com Demo REST API v1 + local JSON."
   );
 
   // Lightweight 15-minute rule-scan clock (fires ~12s after every :00, :15, :30, :45 UTC candle close)
@@ -286,8 +274,8 @@ async function startServer(): Promise<void> {
     }
   }, 10_000);
 
-  // Start OANDA HTTP pricing stream (direct OANDA <-> local gateway, zero Supabase egress!)
-  oandaStream.start();
+  // Start Capital.com 5-market live quote poller (1.5s interval -> WebSocket /ws)
+  capitalPoller.start();
 
   // Attach frontend serving: Vite dev middleware in non-production, built dist/ in production
   if (defaultConfig.NODE_ENV !== "production") {
@@ -325,7 +313,7 @@ async function startServer(): Promise<void> {
   const shutdown = async (signal: string) => {
     defaultLogger.info("Shutting down AURUM Gateway", { signal });
     clearInterval(ruleClockTimer);
-    oandaStream.stop();
+    capitalPoller.stop();
     ingestionService.stopScheduler();
     await wsServer.close().catch(() => undefined);
     httpServer.close();

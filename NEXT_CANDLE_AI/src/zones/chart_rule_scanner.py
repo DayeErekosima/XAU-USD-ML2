@@ -778,14 +778,14 @@ def main() -> None:
     ap.add_argument("--bars", type=int, default=240)
     args = ap.parse_args()
 
-    token = os.environ.get("OANDA_API_TOKEN", "")
-    if not token:
-        print(json.dumps({"ok": False, "error": "OANDA_API_TOKEN missing"}))
+    from src.zones.capital_candles import has_capital_credentials
+    if not has_capital_credentials():
+        print(json.dumps({"ok": False, "error": "Capital.com credentials missing (CAPITAL_API_KEY, CAPITAL_IDENTIFIER, CAPITAL_PASSWORD)"}))
         return
 
     inst = args.symbol.upper()
-    df1 = fetch_oanda_candles(inst, "H1", max(600, args.bars + 100), token)
-    df4 = fetch_oanda_candles(inst, "H4", 800, token)
+    df1 = fetch_oanda_candles(inst, "H1", max(600, min(990, args.bars + 100)), "")
+    df4 = fetch_oanda_candles(inst, "H4", 800, "")
 
     if inst == "XAU_USD":
         res = scan_gold(df1, df4, scan_bars=args.bars)

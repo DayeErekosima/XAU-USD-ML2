@@ -32,42 +32,12 @@ from src.zones.test_eurusd_end_of_trend_ihs import detect_end_of_trend_ihs
 from src.zones.test_eurusd_sellside_sweep import build_sweep_mask
 
 
-OANDA_PRACTICE_BASE = "https://api-fxpractice.oanda.com/v3"
+from src.zones.capital_candles import fetch_capital_candles, has_capital_credentials
 
 
-def fetch_oanda_candles(instrument: str, granularity: str, count: int, token: str) -> pd.DataFrame:
-    """Fetch strictly completed OHLC mid candles from OANDA Practice API."""
-    url = (
-        f"{OANDA_PRACTICE_BASE}/instruments/{instrument}/candles"
-        f"?granularity={granularity}&count={count}&price=M"
-    )
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/json",
-            "User-Agent": "aurum-6system-rule-engine/1.0",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
-
-    rows = []
-    for item in payload.get("candles", []):
-        if not item.get("complete", False):
-            continue
-        mid = item.get("mid", {})
-        rows.append({
-            "time": pd.Timestamp(item["time"]).tz_convert("UTC"),
-            "open": float(mid["o"]),
-            "high": float(mid["h"]),
-            "low": float(mid["l"]),
-            "close": float(mid["c"]),
-        })
-    if not rows:
-        raise RuntimeError(f"No completed candles returned for {instrument} {granularity}")
-    df = pd.DataFrame(rows).set_index("time").sort_index()
-    return df[~df.index.duplicated(keep="last")]
+def fetch_oanda_candles(instrument: str, granularity: str, count: int, token: str = "") -> pd.DataFrame:
+    """Fetch strictly completed OHLC mid candles from Capital.com REST API v1."""
+    return fetch_capital_candles(instrument, granularity, count)
 
 
 def _atr14(df: pd.DataFrame) -> np.ndarray:
@@ -1280,10 +1250,10 @@ def evaluate_nas100_buy(na1: pd.DataFrame, na4: pd.DataFrame) -> list[dict[str, 
 
 
 def main() -> None:
-    token = os.environ.get("OANDA_API_TOKEN", "").strip()
-    if not token:
-        print(json.dumps({"ok": False, "error": "OANDA_API_TOKEN missing in environment"}))
+    if not has_capital_credentials():
+        print(json.dumps({"ok": False, "error": "Capital.com credentials missing (CAPITAL_API_KEY, CAPITAL_IDENTIFIER, CAPITAL_PASSWORD)"}))
         sys.exit(1)
+    token = ""
 
     now_utc = datetime.now(timezone.utc)
     try:

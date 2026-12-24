@@ -26,17 +26,20 @@ mkdir -p "$ROOT_DIR/aurum/server/config"
 # 4. Template aurum/.env if missing
 if [ ! -f "$ROOT_DIR/aurum/.env" ]; then
   cat << 'EOF' > "$ROOT_DIR/aurum/.env"
-OANDA_ENV=practice
-OANDA_API_TOKEN=PASTE_YOUR_OANDA_PRACTICE_TOKEN_HERE
-OANDA_ACCOUNT_ID=PASTE_YOUR_OANDA_PRACTICE_ACCOUNT_ID_HERE
-OANDA_STREAM_ENABLED=true
+PORT=3000
+CAPITAL_ENV=demo
+CAPITAL_API_KEY=PASTE_YOUR_CAPITAL_COM_API_KEY_HERE
+CAPITAL_IDENTIFIER=PASTE_YOUR_CAPITAL_COM_LOGIN_EMAIL_HERE
+CAPITAL_PASSWORD=PASTE_YOUR_CAPITAL_COM_API_KEY_CUSTOM_PASSWORD_HERE
+AUTO_TRADE_ON_BOOT=false
 EOF
   echo ""
-  echo "Created aurum/.env — add your OANDA Practice API token & Account ID before starting!"
+  echo "Created aurum/.env — add your Capital.com Demo API key, email, and API custom password before starting!"
 fi
 
 echo ""
-echo "=== Setup complete! ==="
-echo "1) Edit aurum/.env with your OANDA Practice credentials"
+echo "=== Aurum Capital.com Edition setup complete! ==="
+echo "1) Edit aurum/.env with your Capital.com Demo API credentials"
+echo "   (Capital.com -> Settings -> API integrations -> Generate new key)"
 echo "2) Start Aurum: npm --prefix \"$ROOT_DIR/aurum\" run dev"
 echo "3) Open http://localhost:3000"

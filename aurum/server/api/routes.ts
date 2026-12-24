@@ -15,6 +15,7 @@ import type { Logger } from "../config/logger.ts";
 import type { ContextService } from "../context/index.ts";
 import { checkDatabaseHealth } from "../database/repositories.ts";
 import { runDiagnosticsSelfTest } from "../diagnostics/selftest.ts";
+import type { CapitalDemoTrader } from "../execution/capitalDemoTrader.ts";
 import type { OandaDemoTrader } from "../execution/oandaDemoTrader.ts";
 import type { MarketIngestionService } from "../market_data/ingestion.ts";
 import type { MarketDataManager } from "../market_data/manager.ts";
@@ -37,7 +38,7 @@ export interface ApiRouterDeps {
   ingestionService: MarketIngestionService;
   mlClient: MlServiceClient;
   contextService: ContextService;
-  demoTrader?: OandaDemoTrader;
+  demoTrader?: CapitalDemoTrader | OandaDemoTrader;
 }
 
 const isoDateParam = z

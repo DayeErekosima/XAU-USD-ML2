@@ -60,6 +60,10 @@ const envSchema = z.object({
   OANDA_ACCOUNT_ID: optionalTrimmedString,
   OANDA_ENV: z.enum(["practice", "live"]).optional().default("practice"),
   OANDA_STREAM_ENABLED: envBoolean(false),
+  CAPITAL_ENV: z.enum(["demo", "live"]).optional().default("demo"),
+  CAPITAL_API_KEY: optionalTrimmedString,
+  CAPITAL_IDENTIFIER: optionalTrimmedString,
+  CAPITAL_PASSWORD: optionalTrimmedString,
   AUTO_TRADE_ON_BOOT: envBoolean(false),
   TWELVE_DATA_API_KEY: optionalTrimmedString,
   TWELVE_DATA_PLAN: z.enum(["free", "grow", "pro"]).optional().default("free"),
@@ -184,6 +188,14 @@ export function loadConfig(
       "practice"
     ),
     OANDA_STREAM_ENABLED: rawEnv.OANDA_STREAM_ENABLED,
+    CAPITAL_ENV: pickValidEnum(
+      rawEnv.CAPITAL_ENV,
+      ["demo", "live"] as const,
+      "demo"
+    ),
+    CAPITAL_API_KEY: rawEnv.CAPITAL_API_KEY,
+    CAPITAL_IDENTIFIER: rawEnv.CAPITAL_IDENTIFIER,
+    CAPITAL_PASSWORD: rawEnv.CAPITAL_PASSWORD,
     TWELVE_DATA_API_KEY: rawEnv.TWELVE_DATA_API_KEY,
     TWELVE_DATA_PLAN: pickValidEnum(
       rawEnv.TWELVE_DATA_PLAN,
@@ -354,6 +366,8 @@ export function extractSecretValues(config: AppConfig): string[] {
   const directFields = [
     config.OANDA_API_TOKEN,
     config.OANDA_ACCOUNT_ID,
+    config.CAPITAL_API_KEY,
+    config.CAPITAL_PASSWORD,
     config.TWELVE_DATA_API_KEY,
     config.ML_SERVICE_TOKEN,
     config.FINNHUB_API_KEY,
